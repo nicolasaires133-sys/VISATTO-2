@@ -7,7 +7,7 @@ import Icon from "@/components/Icon";
 
 const mobile = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
 
-export default function SeeOnTable({ prato = "pizza", label = "Ver na sua mesa", className = "cine-btn-ghost" }: { prato?: string; label?: string; className?: string }) {
+export default function SeeOnTable({ prato = "pizza", label = "Ver na sua mesa", className = "cine-btn-ghost", icon = "scan" }: { prato?: string; label?: string; className?: string; icon?: "scan" | "cube" }) {
   const [isMobile, setIsMobile] = useState(true);
   const [open, setOpen] = useState(false);
   const [qr, setQr] = useState("");
@@ -20,13 +20,13 @@ export default function SeeOnTable({ prato = "pizza", label = "Ver na sua mesa",
   if (isMobile)
     return (
       <Link href={`/ver/${prato}`} className={className}>
-        <Icon name="scan" size={18} stroke={2} /> {label}
+        <Icon name={icon} size={18} stroke={2} /> {label}
       </Link>
     );
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={className}>
-        <Icon name="scan" size={18} stroke={2} /> {label}
+        <Icon name={icon} size={18} stroke={2} /> {label}
       </button>
       {open && (
         <div className="fixed inset-0 z-[70] grid place-items-center bg-black/70 p-5 backdrop-blur-sm" onClick={() => setOpen(false)} role="dialog" aria-modal="true" aria-label="Ver o prato na sua mesa">

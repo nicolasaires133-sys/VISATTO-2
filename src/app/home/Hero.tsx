@@ -87,7 +87,7 @@ export default function Hero() {
         <div className="absolute inset-x-0 bottom-[7vh] flex flex-col items-center gap-5 px-5" style={{ opacity: "var(--a)" }}>
           <div className="flex flex-wrap justify-center gap-3">
             <Link href="/cadastro" className="cine-btn">Criar meu cardápio grátis</Link>
-            <SeeOnTable prato="pizza" label="Ver uma pizza na sua mesa" />
+            <SeeOnTable prato="pizza" label="Ver em 3D" icon="cube" />
           </div>
           <span className="flex items-center gap-2 text-[13px] text-white/45"><span className="scroll-cue" aria-hidden /> Role para ver</span>
         </div>
