@@ -53,8 +53,8 @@ export default function Gallery() {
             ))}
             <article className="relative flex h-[min(62svh,540px)] w-[82vw] max-w-[440px] shrink-0 flex-col justify-end overflow-hidden rounded-[28px] border border-dashed border-white/20 p-8 lg:w-[440px]">
               <p className="cine-title text-[40px] leading-[0.98]">O seu prato aqui.</p>
-              <p className="mt-4 text-[17px] leading-relaxed text-white/60">Um celular, uma folha A4 em branco e uma volta em torno do prato. Uns 5 minutos.</p>
-              <Link href="/cadastro" className="cine-btn mt-7 self-start">Escanear o primeiro</Link>
+              <p className="mt-4 text-[17px] leading-relaxed text-white/60">Você escolhe os pratos e a nossa equipe faz cada um em 3D, sob medida.</p>
+              <Link href="#precos" className="cine-btn mt-7 self-start">Pedir orçamento do 3D</Link>
             </article>
           </div>
         </div>
