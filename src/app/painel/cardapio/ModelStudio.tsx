@@ -8,6 +8,10 @@ import { usePainel } from "../ctx";
 import Icon from "@/components/Icon";
 import { Confirm, Notice } from "../ui";
 
+// O dono não cria mais o 3D sozinho (sem escâner, modelo pronto ou IA): a equipe faz e publica.
+const OWNER_CREATES_3D = false;
+const CONTATO_3D = "5542991049172";
+
 const DishViewer = dynamic(() => import("@/components/DishViewer"), { ssr: false });
 
 type ModelInfo = {
@@ -288,7 +292,7 @@ export default function ModelStudio({ itemId, itemName, image, onChanged }: { it
           )}
 
           <div className="flex flex-wrap gap-2">
-            {!rescan && (
+            {OWNER_CREATES_3D && !rescan && (
               <button type="button" disabled={!!busy} onClick={() => { setRescan(true); setMode("escanear"); }} className="btn-ghost">
                 <Icon name="video" size={17} /> Escanear de novo
               </button>
@@ -300,7 +304,19 @@ export default function ModelStudio({ itemId, itemName, image, onChanged }: { it
         </div>
       )}
 
-      {(st === "nenhum" || st === "erro" || rescan) && (
+      {!OWNER_CREATES_3D && (st === "nenhum" || st === "erro") && (
+        <div className="rounded-2xl bg-cream p-5">
+          <p className="font-display text-[16.5px] font-bold">O 3D é feito pela nossa equipe</p>
+          <p className="mt-1 text-[14px] text-black/65">
+            O cardápio 3D é contratado à parte. A gente modela o {itemName} sob medida, com o tamanho e as cores de verdade, e publica aqui. Você não precisa fotografar nem escanear nada.
+          </p>
+          <a href={`https://wa.me/${CONTATO_3D}?text=${encodeURIComponent(`Olá! Quero o cardápio 3D para o ${restaurant.name}. Prato: ${itemName}.`)}`} target="_blank" rel="noopener" className="btn-primary mt-3 h-11">
+            <Icon name="cube" size={17} /> Pedir o 3D deste prato
+          </a>
+        </div>
+      )}
+
+      {OWNER_CREATES_3D && (st === "nenhum" || st === "erro" || rescan) && (
         <div className="space-y-4">
           {st === "erro" && <Notice tone="error">Não deu certo: {info.model_error || "erro desconhecido"}. Tente de novo abaixo.</Notice>}
 

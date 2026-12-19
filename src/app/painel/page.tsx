@@ -355,7 +355,7 @@ function Tips() {
 function FirstSteps({ counts, slug }: { counts: { items: number; models: number; orders: number }; slug: string }) {
   const steps = [
     { done: counts.items > 0, title: "Monte o cardápio", text: "Cadastre as categorias e os pratos, com preço e foto.", href: "/painel/cardapio", cta: "Abrir o cardápio" },
-    { done: counts.models > 0, title: "Escaneie um prato em 3D", text: "Aponte o celular e dê uma volta no prato: leva uns 20 segundos. O cliente vê o prato na mesa, em tamanho real.", href: "/painel/cardapio", cta: "Escolher um prato" },
+    { done: counts.models > 0, title: "Peça o 3D de um prato", text: "A nossa equipe modela o prato sob medida. O cliente vê o prato na mesa, em tamanho real.", href: "/painel/cardapio", cta: "Escolher um prato" },
     { done: false, title: "Coloque os QR codes nas mesas", text: "Imprima um QR por mesa. O pedido já chega aqui com o número da mesa.", href: "/painel/qrcodes", cta: "Ver os QR codes" },
   ];
   const current = steps.findIndex((s) => !s.done);

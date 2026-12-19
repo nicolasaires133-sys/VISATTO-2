@@ -30,7 +30,7 @@ const TABS: Tab[] = [
     spots: [
       { x: 92, y: 8.5, title: "Novo prato", text: "Nome, preço e foto tirada com o próprio celular. Ou importe de uma foto do cardápio impresso." },
       { x: 35, y: 40, title: "Acabou? Desligue", text: "O prato some do pedido até você ligar de novo. Nada de cliente pedindo o que não tem." },
-      { x: 85, y: 40, title: "Prato em 3D", text: "Escaneie com o celular e uma folha A4 em branco. Aparece Ver na mesa para o cliente." },
+      { x: 85, y: 40, title: "Prato em 3D", text: "O 3D feito pela nossa equipe aparece aqui. O cliente vê o botão Ver na mesa." },
       { x: 55, y: 33, title: "Destaque da casa", text: "A estrela coloca o prato no topo do cardápio. Bom para o que dá mais lucro." },
     ],
   },
@@ -57,7 +57,7 @@ const TABS: Tab[] = [
       { x: 76, y: 8.5, title: "Tour do painel", text: "Um passeio de um minuto mostrando para que serve cada parte." },
       { x: 53, y: 22, title: "Primeiros passos", text: "Seis tarefas na ordem certa, do cadastro ao primeiro pedido." },
       { x: 73, y: 54, title: "Como fazer", text: "Abre o passo a passo daquela tarefa, com os mesmos nomes dos botões da tela." },
-      { x: 42, y: 86, title: "Guias por tela", text: "Receber pedido, fechar a conta, pôr prato em 3D, imprimir QR codes e mais." },
+      { x: 42, y: 86, title: "Guias por tela", text: "Receber pedido, fechar a conta, imprimir QR codes e mais." },
     ],
   },
 ];

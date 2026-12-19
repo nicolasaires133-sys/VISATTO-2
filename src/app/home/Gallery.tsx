@@ -31,7 +31,7 @@ export default function Gallery() {
     <section ref={ref} className="relative lg:h-[280vh]">
       <div className="lg:sticky lg:top-0 lg:flex lg:h-svh lg:flex-col lg:justify-center lg:overflow-hidden">
         <div className="mx-auto w-full max-w-[1200px] px-5 md:px-8">
-          <p className="cine-kicker">Feito com o escâner do Visatto</p>
+          <p className="cine-kicker">Feito pela equipe do Visatto</p>
           <h2 className="cine-title mt-3 max-w-3xl text-[clamp(40px,6vw,88px)] leading-[0.95]">Cada prato, como ele é.</h2>
         </div>
         <div className="no-scrollbar mt-10 overflow-x-auto lg:overflow-visible">

@@ -57,7 +57,7 @@ export default function Ver({ params }: { params: Promise<{ prato: string }> }) 
       </div>
       <div className="mt-8 rounded-2xl bg-cream p-4">
         <p className="text-[15px] font-bold">Quer isso no seu restaurante?</p>
-        <p className="mt-1 text-[14px] text-slate">Escaneie os seus pratos com o celular e uma folha A4 em branco.</p>
+        <p className="mt-1 text-[14px] text-slate">A nossa equipe faz os seus pratos em 3D, sob medida.</p>
         <Link href="/cadastro" className="btn-primary mt-3 h-11 px-4">Criar meu cardápio grátis</Link>
       </div>
     </main>

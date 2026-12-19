@@ -7,7 +7,7 @@ import Icon from "@/components/Icon";
 
 const LINKS = [
   { href: "#cliente", label: "Como funciona" },
-  { href: "#escaner", label: "Escâner 3D" },
+  { href: "#cardapio-3d", label: "Cardápio 3D" },
   { href: "#painel", label: "Painel" },
   { href: "#precos", label: "Preços" },
   { href: "#perguntas", label: "Perguntas" },

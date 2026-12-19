@@ -125,7 +125,7 @@ export default function Cardapio() {
     <div>
       <PageHead
         title="Cardápio"
-        sub={items.length ? <>{items.length} {items.length === 1 ? "prato" : "pratos"} · <b className="text-ink">{with3d} com 3D na mesa</b>. O que você muda aqui aparece na hora para o cliente{waiter ? " e para o garçom de IA" : ""}.</> : "Cadastre seus pratos e escaneie cada um em 3D."}
+        sub={items.length ? <>{items.length} {items.length === 1 ? "prato" : "pratos"} · <b className="text-ink">{with3d} com 3D na mesa</b>. O que você muda aqui aparece na hora para o cliente{waiter ? " e para o garçom de IA" : ""}.</> : "Cadastre seus pratos. O 3D é feito pela nossa equipe."}
       >
         <ComoUsar tela="cardapio" />
         {aiEnabled && (
@@ -145,7 +145,7 @@ export default function Cardapio() {
             <p className="mt-1.5 text-[15px] text-black/65">
               {aiEnabled
                 ? "O jeito mais rápido é tirar foto do cardápio que você já tem. A IA lê tudo e você só confere."
-                : "Comece pelas categorias (Entradas, Pratos, Bebidas...) e adicione os pratos com foto, preço e descrição. Depois é só escanear cada um em 3D."}
+                : "Comece pelas categorias (Entradas, Pratos, Bebidas...) e adicione os pratos com foto, preço e descrição."}
             </p>
           </div>
           <div className="flex flex-col gap-2">
@@ -320,7 +320,7 @@ export default function Cardapio() {
 function ModelBadge({ item, onClick }: { item: MenuItem; onClick: () => void }) {
   const st = item.model_status || "nenhum";
   const map: Record<string, [string, string, string]> = {
-    nenhum: ["Pôr em 3D", "bg-white text-ink ring-1 ring-black/15 hover:bg-black/5", "scan"],
+    nenhum: ["Pedir 3D", "bg-white text-ink ring-1 ring-black/15 hover:bg-black/5", "scan"],
     gerando: [`3D ${item.model_progress || 0}%`, "bg-sky-100 text-sky-900", "clock"],
     processando: ["3D quase pronto", "bg-sky-100 text-sky-900", "clock"],
     revisar: ["Conferir 3D", "bg-amber-100 text-amber-950", "eye"],
@@ -575,7 +575,7 @@ function ItemForm({
             </div>
             </div>
             {err && <Notice tone="error">{err}</Notice>}
-            {isNew && <p className="text-[13px] text-black/60">Depois de salvar, você já pode escanear o prato em 3D.</p>}
+            {isNew && <p className="text-[13px] text-black/60">Depois de salvar, você pode pedir o 3D do prato para a nossa equipe.</p>}
           </div>
           <div className="flex gap-2 border-t border-line p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             {!isNew && (

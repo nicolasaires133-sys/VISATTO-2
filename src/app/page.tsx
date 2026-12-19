@@ -1,5 +1,5 @@
 // Página inicial do Visatto, escura e cinematográfica: a comida em 3D é a estrela, sob luz de restaurante,
-// e a rolagem conduz as cenas (o prato gira e é medido, pousa na mesa, os pratos passam, o escâner fecha o anel).
+// e a rolagem conduz as cenas (o prato gira e é medido, pousa na mesa, os pratos passam, o 3D feito pela equipe fecha o anel).
 import { Backdrop, Contours, Divider } from "./home/Backdrop";
 import Link from "next/link";
 import Logo from "@/components/Logo";
@@ -76,17 +76,17 @@ const groups = [
 ];
 
 const plans = [
-  { n: "Essencial", p: "149", sub: "Para começar com o cardápio e os pedidos.", d: ["Cardápio digital ilimitado", "Pedidos na mesa e na entrega", "Conta da mesa com Pix", "Até 10 pratos em 3D", "Escâner 3D incluso"] },
-  { n: "Profissional", p: "299", sub: "Para vender mais com 3D e fidelidade.", d: ["Tudo do Essencial", "Até 40 pratos em 3D", "Cartão fidelidade", "Lucro de cada prato", "Garçom de IA assim que lançar"], hl: true },
-  { n: "Rede", p: "", sub: "Para várias unidades.", d: ["Várias unidades", "Pratos em 3D ilimitados", "Escaneamento feito pela nossa equipe", "Suporte prioritário"] },
+  { n: "Essencial", p: "149", sub: "Para começar com o cardápio e os pedidos.", d: ["Cardápio digital ilimitado", "Pedidos na mesa e na entrega", "Conta da mesa com Pix", "QR code de cada mesa"] },
+  { n: "Profissional", p: "299", sub: "Para vender mais com fidelidade.", d: ["Tudo do Essencial", "Cartão fidelidade", "Lucro de cada prato", "Avaliações no Google"], hl: true },
+  { n: "Cardápio 3D", p: "", sub: "Contratado à parte, para cada estabelecimento.", d: ["Pratos modelados em 3D pela nossa equipe", "Tamanho e cores de verdade", "Botão Ver na mesa para o cliente", "Orçamento pelo número de pratos"] },
 ];
 
 const faq = [
   { q: "O cliente precisa baixar algum aplicativo?", a: "Não. Ele aponta a câmera para o QR da mesa e o cardápio abre no navegador. O prato em 3D na mesa também funciona direto no navegador, no iPhone e no Android." },
-  { q: "Preciso de equipamento especial para escanear os pratos?", a: "Só um celular e uma folha A4 em branco, de sulfite comum. Você dá uma volta no prato seguindo as dicas da tela e o 3D é montado no próprio aparelho, de graça." },
+  { q: "Quem faz os pratos em 3D?", a: "A nossa equipe. O cardápio 3D é contratado à parte, para cada estabelecimento: você escolhe os pratos, a gente modela cada um sob medida e publica no seu cardápio. Você não precisa fotografar nem escanear nada." },
   { q: "Como recebo o Pix da conta da mesa?", a: "Você coloca a sua chave Pix nas configurações. O cliente gera um Pix com o valor certo e o dinheiro cai direto na sua conta, sem passar pelo Visatto e sem comissão. Você confere no seu banco e fecha a mesa no painel." },
   { q: "É difícil de aprender?", a: "O painel tem um tour de um minuto no primeiro acesso, um botão Como usar em cada tela e uma página de ajuda com o passo a passo de cada tarefa, com os mesmos nomes dos botões. Dá para aprender sozinho e ensinar a equipe." },
-  { q: "Funciona com sobremesa, bebida e porção?", a: "O escâner foi feito para o que fica apoiado na mesa: pratos, lanches, pizzas, sobremesas, porções. Vidro e líquidos transparentes são o ponto fraco: nesses casos você confere a altura antes de publicar." },
+  { q: "Funciona com sobremesa, bebida e porção?", a: "Sim. Pratos, lanches, pizzas, sobremesas, porções e combos ganham 3D. A gente combina com você quais pratos entram no seu cardápio 3D." },
   { q: "E se eu não quiser receber pedidos pelo celular?", a: "Você pode usar só como cardápio com os pratos em 3D. Os pedidos ligam e desligam com um botão, a qualquer hora." },
 ];
 
@@ -197,7 +197,7 @@ export default function Home() {
                   ))}
                 </ul>
                 <Link href="/cadastro" className={`mt-8 ${pl.hl ? "cine-btn" : "cine-btn-ghost"} w-full`}>
-                  {pl.p ? "Começar os 7 dias grátis" : "Criar conta e falar com a gente"}
+                  {pl.p ? "Começar os 7 dias grátis" : "Pedir orçamento do 3D"}
                 </Link>
               </div>
             ))}

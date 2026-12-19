@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   title: `${BRAND} — ${TAGLINE}`,
   appleWebApp: { capable: true, title: "Visatto", statusBarStyle: "default" },
   icons: { apple: "/icones/apple-touch-icon.png" },
-  description: "Cardápio digital em que o cliente vê o prato na mesa, em tamanho real, pela câmera do celular, e faz o pedido direto pelo celular. O restaurante escaneia os pratos em 3D com o próprio celular, de graça. Sem baixar aplicativo.",
+  description: "Cardápio digital em que o cliente vê o prato na mesa, em tamanho real, pela câmera do celular, e faz o pedido direto pelo celular. Os pratos em 3D são feitos pela nossa equipe. Sem baixar aplicativo.",
 };
 
 export const viewport: Viewport = {

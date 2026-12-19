@@ -484,7 +484,8 @@ ${questions.slice(0, 400).map((q) => `- ${q}`).join("\n")}`,
 
 /** Garçom de IA ligado? Só com a chave da Anthropic (ou GARCOM_DEMO=1 para testes/demonstração com respostas prontas).
  * Sem isso, o cardápio funciona normalmente, só sem o botão do garçom. */
-export const waiterEnabled = () => aiEnabled() || process.env.GARCOM_DEMO === "1";
+// O garçom de IA está desligado por enquanto: o Visatto é só o cardápio digital com 3D.
+export const waiterEnabled = () => false;
 
 // ---------- Escâner: entender o que é o produto ----------
 export const scanAIEnabled = () => aiEnabled() && process.env.SCAN_IA_PAGA === "1";

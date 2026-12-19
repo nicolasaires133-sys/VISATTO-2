@@ -340,7 +340,7 @@ function Languages({ initial, aiEnabled }: { initial: string[]; aiEnabled: boole
   return (
     <section className="card space-y-4 p-5">
       <h2 className="text-[18px] font-extrabold">Idiomas do cardápio</h2>
-      <p className="text-[14px] text-black/60">Para turistas: o cardápio aparece em inglês ou espanhol, conforme o idioma do celular, e o garçom de IA responde na língua do cliente.</p>
+      <p className="text-[14px] text-black/60">Para turistas: o cardápio aparece em inglês ou espanhol, conforme o idioma do celular.</p>
       <div className="flex flex-wrap gap-2">
         {[["en", "Inglês"], ["es", "Espanhol"]].map(([id, label]) => (
           <button key={id} type="button" aria-pressed={langs.includes(id)} onClick={() => toggle(id)} className={`rounded-full px-4 py-2 text-[14px] font-semibold transition-colors ${langs.includes(id) ? "bg-ink text-white" : "bg-black/[0.06] text-black/70"}`}>
