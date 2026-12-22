@@ -30,6 +30,10 @@ const nextConfig: NextConfig = {
       "./node_modules/onnxruntime-web/lib/**/*",
     ],
   },
+  async redirects() {
+    // folha de medição do escâner antigo
+    return [{ source: "/marcador", destination: "/", permanent: false }];
+  },
   async headers() {
     return [
       {
@@ -47,6 +51,12 @@ const nextConfig: NextConfig = {
           { key: "Cache-Control", value: "public, max-age=86400" },
           { key: "Access-Control-Allow-Origin", value: "*" },
         ],
+      },
+      {
+        // modelo com versão no endereço (?v=6) nunca muda: o celular guarda e não baixa de novo
+        source: "/:path*.(glb|usdz|jpg)",
+        has: [{ type: "query", key: "v" }],
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
     ];
   },

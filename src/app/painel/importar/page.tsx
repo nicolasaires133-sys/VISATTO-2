@@ -73,7 +73,7 @@ export default function Importar() {
 
       {!aiEnabled && (
         <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
-          Esta função precisa da IA ativada (chave da Anthropic). Enquanto isso, você pode cadastrar os pratos manualmente em Cardápio.
+          A leitura por foto ainda não está disponível na sua conta. Enquanto isso, cadastre os pratos em Cardápio, um por um.
         </p>
       )}
 

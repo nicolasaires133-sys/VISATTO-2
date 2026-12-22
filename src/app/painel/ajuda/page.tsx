@@ -19,9 +19,9 @@ export default function Ajuda() {
   }, []);
 
   const steps = [
-    { done: (counts?.items ?? 0) > 0, title: "Cadastre os pratos", text: "Nome, preço e foto. Dá para importar de uma foto do cardápio impresso.", href: "/painel/cardapio", guia: "novo-prato" },
+    { done: (counts?.items ?? 0) > 0, title: "Cadastre os pratos", text: "Nome, preço, foto e descrição de cada um.", href: "/painel/cardapio", guia: "novo-prato" },
     { done: (photos ?? 0) >= 3, title: "Ponha foto em pelo menos 3 pratos", text: "Prato com foto chama mais atenção no celular.", href: "/painel/cardapio", guia: "novo-prato" },
-    { done: (counts?.models ?? 0) > 0, title: "Coloque o primeiro prato em 3D", text: "Comece pelo que mais vende. Leva uns 5 minutos.", href: "/painel/cardapio", guia: "prato-3d" },
+    { done: (counts?.models ?? 0) > 0, title: "Coloque o primeiro prato em 3D", text: "Comece pelo que mais vende. A nossa equipe faz o 3D para você.", href: "/painel/cardapio", guia: "prato-3d" },
     { done: Boolean(r.pix_key), title: "Ponha a chave Pix", text: "O cliente paga a conta da mesa pelo celular.", href: "/painel/config", guia: "conta-mesa" },
     { done: Boolean(r.loyalty?.on), title: "Ligue o cartão fidelidade", text: "Motivo para o cliente voltar.", href: "/painel/config", guia: "fidelidade" },
     { done: (counts?.orders ?? 0) > 0, title: "Receba o primeiro pedido", text: "Imprima os QR codes e cole nas mesas. Faça um pedido de teste você mesmo.", href: "/painel/qrcodes", guia: "qr-mesas" },

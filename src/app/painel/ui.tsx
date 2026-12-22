@@ -1,6 +1,7 @@
 "use client";
 // Peças compartilhadas do painel.
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import Icon from "@/components/Icon";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import { DishArt } from "@/components/DishArt";
@@ -38,12 +39,14 @@ export function Dialog({ children, onClose, label, wide = false }: { children: R
       openDialogs.splice(openDialogs.indexOf(me), 1);
     };
   }, []);
-  return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+  // vai direto no <body>: cobre a tela toda (menu e barra de baixo também), onde quer que tenha sido aberta
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} className={`animate-sheet flex max-h-[94dvh] w-full outline-none flex-col overflow-hidden rounded-t-[28px] bg-white sm:rounded-[28px] ${wide ? "sm:max-w-xl" : "sm:max-w-md"}`}>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

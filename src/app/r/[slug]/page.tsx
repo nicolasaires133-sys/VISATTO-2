@@ -1,10 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import Link from "next/link";
+import { cache } from "react";
+import { after } from "next/server";
+import { notFound } from "next/navigation";
 import CustomerApp from "./CustomerApp";
 import { publicMenu } from "@/lib/menu";
 import { ensureDemoOnce, DEMO_SLUG } from "@/lib/demo";
 
 export const dynamic = "force-dynamic";
+
+// o título da página e a página usam o mesmo cardápio: lê do banco uma vez só por visita
+const menuOf = cache((slug: string) => publicMenu(slug));
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -15,7 +20,7 @@ type Props = {
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { slug } = await params;
   const { prato } = await searchParams;
-  const menu = await publicMenu(slug).catch(() => null);
+  const menu = await menuOf(slug).catch(() => null);
   if (!menu) return { title: "Cardápio não encontrado" };
   const r = menu.restaurant;
   const with3d = menu.items.filter((i) => i.model).length;
@@ -42,19 +47,16 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 export default async function Page(props: Props) {
   const { slug } = await props.params;
   const sp = await props.searchParams;
-  // o cardápio de exemplo do site se cria (ou se atualiza) sozinho na primeira visita
-  if (slug === DEMO_SLUG) await ensureDemoOnce();
-  const menu = await publicMenu(slug);
-  if (!menu)
-    return (
-      <main className="grid min-h-dvh place-items-center bg-white p-6 text-center">
-        <div>
-          <h1 className="text-2xl font-extrabold">Cardápio não encontrado</h1>
-          <p className="mt-2 text-black/60">Confira se o link ou o QR code está certo.</p>
-          <Link href="/" className="btn-ghost mt-5">Conhecer o Visatto</Link>
-        </div>
-      </main>
-    );
+  let menu = await menuOf(slug);
+  if (slug === DEMO_SLUG) {
+    // cardápio de exemplo: cria na primeira visita; depois só confere as novidades quando a página já foi entregue
+    if (menu) after(() => ensureDemoOnce());
+    else {
+      await ensureDemoOnce();
+      menu = await publicMenu(slug);
+    }
+  }
+  if (!menu) notFound();
   const mesa = String(sp.mesa ?? "").slice(0, 20);
   return <CustomerApp slug={slug} mesa={mesa} modo={sp.modo ?? ""} prato={sp.prato ?? ""} initial={JSON.parse(JSON.stringify(menu))} />;
 }

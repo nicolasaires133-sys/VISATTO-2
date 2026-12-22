@@ -3,6 +3,7 @@
 import { ComoUsar } from "./ajuda-ui";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import { api } from "@/lib/client";
 import Icon from "@/components/Icon";
@@ -151,7 +152,7 @@ export default function Pedidos() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <b className="block font-display text-[17px] leading-tight">Mesa {c.table_label}</b>
-                  <span className="text-[13.5px] text-white/75">{c.type === "conta" ? c.reason || "Pediu a conta" : c.reason ? `Garçom de IA: ${c.reason}` : "Chamou um atendente"} · {ago(c.created_at)}</span>
+                  <span className="text-[13.5px] text-white/75">{c.type === "conta" ? c.reason || "Pediu a conta" : c.reason ? c.reason : "Chamou um atendente"} · {ago(c.created_at)}</span>
                 </span>
                 <span className={`flex shrink-0 gap-1.5 ${c.type === "conta" ? "w-full [&>button]:flex-1" : "flex-col"}`}>
                   <button onClick={() => attend(c)} className="btn h-10 bg-white px-3.5 text-ink hover:bg-white/90">
@@ -430,7 +431,7 @@ function RefuseDialog({ o, onCancel, onConfirm }: { o: Order; onCancel: () => vo
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [onCancel]);
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 grid place-items-end bg-black/45 sm:place-items-center" onClick={onCancel}>
       <div ref={box} tabIndex={-1} role="alertdialog" aria-modal="true" aria-label="Recusar pedido" onClick={(e) => e.stopPropagation()} className="animate-sheet w-full max-w-sm rounded-t-3xl bg-white p-6 outline-none sm:rounded-3xl">
         <h3 className="text-[21px] font-extrabold">Recusar o pedido #{o.number}?</h3>
@@ -442,7 +443,8 @@ function RefuseDialog({ o, onCancel, onConfirm }: { o: Order; onCancel: () => vo
           <button className="btn h-12 flex-1 bg-red-700 text-white hover:bg-red-800" onClick={onConfirm}>Recusar</button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

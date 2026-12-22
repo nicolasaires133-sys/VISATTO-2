@@ -329,8 +329,22 @@ async function connect(): Promise<DB> {
       },
     };
   }
-  await db.exec(SCHEMA);
+  await migrate(db);
   return db;
+}
+
+/**
+ * Aplica a estrutura do banco só quando ela mudou. Antes, cada servidor novo da Vercel repetia todos os
+ * CREATE/ALTER na primeira visita: deixava a abertura lenta e travava as tabelas de pedidos por um instante.
+ */
+async function migrate(db: DB) {
+  const { createHash } = await import("node:crypto");
+  const v = createHash("sha256").update(SCHEMA).digest("hex").slice(0, 24);
+  const [row] = await db.query<{ v: string }>(`SELECT v FROM schema_meta WHERE k='schema'`).catch(() => []);
+  if (row?.v === v) return;
+  await db.exec(SCHEMA);
+  await db.exec(`CREATE TABLE IF NOT EXISTS schema_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)`);
+  await db.query(`INSERT INTO schema_meta (k, v) VALUES ('schema', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v`, [v]);
 }
 
 export function getDB(): Promise<DB> {

@@ -124,10 +124,10 @@ export default function Config() {
           <h2 className="text-[18px] font-extrabold">Aparência do cardápio</h2>
           <p className="mt-1 text-[14px] text-black/60">Como o cliente vê o seu cardápio no celular.</p>
         </div>
-        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Tema do cardápio">
+        <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Tema do cardápio">
           {([["claro", "Claro", "Fundo branco"], ["escuro", "Escuro", "Fundo escuro, ótimo à noite e em bares"], ["auto", "Automático", "Segue o modo do celular do cliente"]] as const).map(([k, t, d]) => (
-            <button key={k} type="button" role="radio" aria-checked={f.menu_theme === k} onClick={() => set({ menu_theme: k })} className={`overflow-hidden rounded-2xl text-left ring-1 ${f.menu_theme === k ? "ring-2 ring-ink" : "ring-black/10"}`}>
-              <span className={`block h-16 ${k === "claro" ? "bg-[#f4f3ef]" : k === "escuro" ? "bg-[#121418]" : "bg-gradient-to-r from-[#f4f3ef] from-50% to-[#121418] to-50%"}`} aria-hidden>
+            <button key={k} type="button" role="radio" aria-checked={f.menu_theme === k} onClick={() => set({ menu_theme: k })} className={`flex items-center overflow-hidden rounded-2xl text-left ring-1 sm:flex-col sm:items-stretch ${f.menu_theme === k ? "ring-2 ring-ink" : "ring-black/10"}`}>
+              <span className={`block h-16 w-28 shrink-0 overflow-hidden sm:w-full ${k === "claro" ? "bg-[#f4f3ef]" : k === "escuro" ? "bg-[#121418]" : "bg-gradient-to-r from-[#f4f3ef] from-50% to-[#121418] to-50%"}`} aria-hidden>
                 <span className={`mx-3 mt-3 block h-2.5 w-2/3 rounded-full ${k === "escuro" ? "bg-white/70" : "bg-[#172033]/70"}`} />
                 <span className="mx-3 mt-1.5 block h-2 w-1/3 rounded-full" style={{ background: f.primary_color }} />
               </span>
@@ -209,7 +209,7 @@ export default function Config() {
                 );
               })}
             </div>
-            {f.pay_methods.includes("pix") && !f.pix_key && <p className="mt-2 text-[13.5px] font-semibold text-amber-900">Coloque a sua chave Pix abaixo para o cliente receber o código com o valor certo.</p>}
+            {f.pay_methods.includes("pix") && !f.pix_key && <p className="mt-2 text-[13.5px] font-semibold text-amber-900">Falta a chave Pix (logo abaixo). Enquanto ela não estiver preenchida, o Pix não aparece para o cliente.</p>}
           </fieldset>
         )}
       </section>
@@ -299,7 +299,7 @@ export default function Config() {
       {/* barra de salvar: fica sempre à vista */}
       <div className="no-print fixed inset-x-0 bottom-[calc(58px+env(safe-area-inset-bottom))] z-20 border-t border-line bg-white/95 px-4 py-3 backdrop-blur md:bottom-0 md:left-[260px]">
         <div className="mx-auto flex max-w-6xl items-center gap-3 md:px-4">
-          <button className="btn-primary h-12 px-6 text-[15px]" disabled={busy || !dirty}>{busy ? "Salvando..." : "Salvar alterações"}</button>
+          <button className="btn-primary h-12 shrink-0 whitespace-nowrap px-6 text-[15px]" disabled={busy || !dirty}>{busy ? "Salvando..." : "Salvar alterações"}</button>
           {msg ? (
             <span role={msg.ok ? "status" : "alert"} className={`flex min-w-0 items-center gap-1.5 text-[14px] font-semibold ${msg.ok ? "text-leaf" : "text-red-700"}`}>
               <Icon name={msg.ok ? "check" : "alert"} size={16} stroke={2.2} /> {msg.text}
@@ -349,7 +349,7 @@ function Languages({ initial, aiEnabled }: { initial: string[]; aiEnabled: boole
         ))}
       </div>
       {!aiEnabled && langs.length > 0 ? (
-        <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-[13.5px] text-amber-950">A tradução automática usa a IA paga, que ainda não está ligada neste site. Peça para ligar a chave da Anthropic.</p>
+        <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-[13.5px] text-amber-950">A tradução automática ainda não está disponível na sua conta. Fale com a nossa equipe para ligar.</p>
       ) : (
         <button type="button" className="btn-dark h-11" disabled={busy} onClick={run}>
           {busy ? "Traduzindo o cardápio..." : langs.length ? "Traduzir o cardápio agora" : "Usar só português"}

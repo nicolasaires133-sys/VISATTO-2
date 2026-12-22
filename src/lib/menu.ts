@@ -1,4 +1,4 @@
-import { readMode, readPayMethods, readZones } from "@/lib/delivery";
+import { readMode, offeredPayMethods, readZones } from "@/lib/delivery";
 import { getDB } from "./db";
 import type { Category, MenuItem } from "./format";
 import { normalizeOptions, normalizePromo } from "./options";
@@ -164,7 +164,11 @@ export async function publicMenu(slug: string) {
   pub.hours = readHours(pub.hours);
   pub.delivery_zones = readZones(pub.delivery_zones);
   pub.delivery_mode = readMode(pub.delivery_mode);
-  pub.pay_methods = readPayMethods(pub.pay_methods);
+  pub.pay_methods = offeredPayMethods(pub.pay_methods, pub.pix_key);
+  // a chave Pix pode ser o CPF do dono: só vai para quem fez um pedido com Pix, nunca no cardápio aberto
+  delete pub.pix_key;
+  delete pub.pix_name;
+  delete pub.pix_city;
   const { waiterEnabled } = await import("./ai");
   const [bought, popular] = await Promise.all([boughtTogether(r.id), popularItems(r.id)]);
   const { categoryIcon } = await import("./catIcons");

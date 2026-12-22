@@ -50,7 +50,7 @@ export default function Cozinha({ orders, onMove, onClose }: { orders: Order[]; 
       <header className="flex items-center gap-3 border-b border-white/10 px-5 py-3">
         <Icon name="chef" size={22} />
         <h2 className="text-[20px] font-bold">Cozinha</h2>
-        <span className="tnum rounded-full bg-white/10 px-2.5 py-0.5 text-[14px] font-semibold">{list.length} {list.length === 1 ? "pedido" : "pedidos"}</span>
+        <span className="tnum whitespace-nowrap rounded-full bg-white/10 px-2.5 py-0.5 text-[14px] font-semibold">{list.length} {list.length === 1 ? "pedido" : "pedidos"}</span>
         <span className="flex-1" />
         <span className="hidden text-[13px] text-white/50 sm:inline">Verde: no tempo · Amarelo: 15 min · Vermelho: 25 min</span>
         <button onClick={onClose} className="flex h-11 items-center gap-2 rounded-full bg-white/10 px-4 text-[15px] font-semibold hover:bg-white/20">

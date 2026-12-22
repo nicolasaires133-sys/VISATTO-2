@@ -555,7 +555,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
           {offers.length > 0 && (
             <section id="ofertas" data-cat="ofertas" className="scroll-mt-20 pt-6" aria-label={t("offersTab")}>
               <SectionTitle icon="tag" title={t("offersTitle")} sub={t("offersSub")} color={color} className="px-5" />
-              <div className="no-scrollbar mt-3 flex snap-x gap-3 overflow-x-auto px-5 pb-1">
+              <div className="no-scrollbar mt-3 flex snap-x scroll-px-5 items-start gap-3 overflow-x-auto px-5 pb-1">
                 {offers.map((i) => {
                   const off = Math.round((1 - basePrice(i) / i.price_cents) * 100);
                   return (
@@ -582,7 +582,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
             <section id="sempre" data-cat="sempre" className="scroll-mt-20 pt-6">
               <h2 className="px-5 text-[21px] font-extrabold">{t("again")}</h2>
               <p className="px-5 text-[13.5px] text-black/55">{t("againSub")}</p>
-              <div className="no-scrollbar mt-3 flex snap-x gap-3 overflow-x-auto px-5 pb-1">
+              <div className="no-scrollbar mt-3 flex snap-x scroll-px-5 items-start gap-3 overflow-x-auto px-5 pb-1">
                 {usuals.map((i) => (
                   <div key={i.id} className="w-[38%] max-w-[170px] shrink-0 snap-start">
                     <div className="relative">
@@ -616,7 +616,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
           {forNow.length > 0 && (
             <section id="agora" data-cat="agora" className="scroll-mt-20 pt-6">
               <h2 className="px-5 text-[21px] font-extrabold">{t(`now_${daypart}` as "now_almoco")}</h2>
-              <div className="no-scrollbar mt-3 flex snap-x gap-3 overflow-x-auto px-5 pb-1">
+              <div className="no-scrollbar mt-3 flex snap-x scroll-px-5 items-start gap-3 overflow-x-auto px-5 pb-1">
                 {forNow.map((i) => (
                   <button key={i.id} onClick={() => setDetail(i)} className="group w-[38%] max-w-[170px] shrink-0 snap-start text-left transition active:scale-[0.98]">
                     <span className="relative block overflow-hidden rounded-[20px]">
@@ -634,7 +634,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
           {featured.length > 0 && (
             <section id="destaques" data-cat="destaques" className="scroll-mt-20 pt-6">
               <h2 className="px-5 text-[21px] font-extrabold">{t("featured")}</h2>
-              <div className="no-scrollbar mt-3 flex snap-x gap-3 overflow-x-auto px-5 pb-1">
+              <div className="no-scrollbar mt-3 flex snap-x scroll-px-5 items-start gap-3 overflow-x-auto px-5 pb-1">
                 {featured.map((i) => (
                   <button key={i.id} onClick={() => setDetail(i)} className="group relative w-[46%] max-w-[210px] shrink-0 snap-start overflow-hidden rounded-[22px] text-left shadow-[0_14px_30px_-20px_rgba(29,26,22,0.6)] transition active:scale-[0.98]">
                     <Thumb item={i} icon={catIcon.get(i.category_id ?? "")} className="aspect-[4/5] w-full transition-transform duration-500 group-hover:scale-[1.04]" />
@@ -669,7 +669,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
 
       {/* Barra inferior */}
       <div className={`pointer-events-none fixed inset-x-0 bottom-0 z-20 mx-auto max-w-2xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6 ${count > 0 && !paused ? "bg-gradient-to-t from-white via-white/90 to-transparent" : ""}`}>
-        <div className="pointer-events-auto flex justify-end gap-2">
+        <div className="flex gap-2 [&>*]:pointer-events-auto">{/* sino sempre à esquerda: à direita ele tampava o + dos pratos */}
           {canCall && (
             <button onClick={() => setCallOpen(true)} aria-label={t("callAria")} className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white shadow-lg shadow-black/10 ring-1 ring-black/10">
               <Icon name="bell" size={22} />

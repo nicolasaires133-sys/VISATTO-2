@@ -114,12 +114,13 @@ select:focus-visible {
 .animate-sheet { animation: sheet-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
 
 /* troca de tela no painel: o conteúdo novo assenta no lugar */
-/* termina em "none" (e não translateY(0)): senão a tela vira referência para as janelas fixas e elas não cobrem tudo */
+/* "backwards" (e não "both"): uma animação de transform que continua presa no fim faz a tela virar referência
+   para tudo que é fixo, e as janelas abrem lá embaixo, fora da vista */
 @keyframes enter {
   0% { transform: translateY(8px); opacity: 0; }
   100% { transform: none; opacity: 1; }
 }
-.animate-enter { animation: enter 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.animate-enter { animation: enter 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 
 @keyframes fade-in {
   0% { opacity: 0; }

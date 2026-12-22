@@ -222,7 +222,7 @@ function ArCard({ a, items }: { a: any; items: { name: string; ar_opens: number 
       <div>
         <h3 className="text-sm font-bold text-black/60">Mais vistos na mesa</h3>
         {items.length === 0 ? (
-          <p className="mt-3 text-[14px] text-black/60">Ninguém abriu a câmera ainda. Escaneie em 3D os pratos mais pedidos, na tela Cardápio.</p>
+          <p className="mt-3 text-[14px] text-black/60">Ninguém abriu a câmera ainda. Peça o 3D dos pratos mais pedidos, na tela Cardápio.</p>
         ) : (
           <ul className="mt-2 space-y-1.5 text-sm">
             {items.map((x) => (

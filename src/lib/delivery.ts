@@ -43,6 +43,13 @@ export function readPayMethods(raw: unknown): PayMethod[] {
   return list.length ? list : [...PAY_METHODS];
 }
 
+/** O que o cliente pode escolher: sem chave Pix cadastrada, o Pix sai da lista (ele ficaria sem ter como pagar). */
+export function offeredPayMethods(raw: unknown, pixKey?: string | null) {
+  const all = readPayMethods(raw);
+  const list = pixKey ? all : all.filter((m) => m !== "pix");
+  return list.length ? list : all;
+}
+
 type R = { delivery_fee_cents?: number; delivery_mode?: unknown; delivery_zones?: unknown; free_delivery_cents?: number; min_order_cents?: number };
 
 /**

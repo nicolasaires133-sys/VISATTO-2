@@ -187,7 +187,7 @@ export default function Cardapio() {
       <div className="mt-6 space-y-9">
         {sections.map(({ cat, idx, list }) => (
           <section key={cat?.id ?? "none"}>
-            <div className="mb-3 flex min-h-9 items-center gap-1">
+            <div className="mb-3 flex min-h-9 flex-wrap items-center gap-1">
               {cat && renaming?.id === cat.id ? (
                 <form onSubmit={saveRename} className="flex flex-1 gap-2 sm:max-w-sm">
                   <input autoFocus className="input h-10" aria-label="Nome da categoria" maxLength={60} value={renaming.name} onChange={(e) => setRenaming({ ...renaming, name: e.target.value })} />
@@ -201,16 +201,16 @@ export default function Cardapio() {
                       <Icon name={(CAT_ICON[categoryIcon(cat.name, cat.icon)] ?? "bowl") as IconName} size={19} />
                     </button>
                   )}
-                  <h2 className="text-[20px] font-extrabold">{cat?.name ?? "Sem categoria"}</h2>
-                  <span className="tnum ml-1.5 mr-1 rounded-full bg-black/[0.06] px-2 py-0.5 text-[12.5px] font-semibold text-black/55">{list.length}</span>
+                  <h2 className="text-[20px] font-extrabold leading-tight">{cat?.name ?? "Sem categoria"}</h2>
+                  <span className="tnum ml-1.5 mr-1 rounded-full max-[400px]:hidden bg-black/[0.06] px-2 py-0.5 text-[12.5px] font-semibold text-black/55">{list.length}</span>
                   {cat && !filtering && (
                     <>
                       <IconButton icon="edit" label={`Renomear ${cat.name}`} onClick={() => setRenaming({ id: cat.id, name: cat.name })} />
                       {idx > 0 && <IconButton icon="down" className="rotate-180" label={`Subir ${cat.name}`} onClick={() => moveCategory(idx, -1)} />}
                       {idx < categories.length - 1 && <IconButton icon="down" label={`Descer ${cat.name}`} onClick={() => moveCategory(idx, 1)} />}
                       <IconButton icon="trash" danger label={`Excluir ${cat.name}`} onClick={() => (items.some((i) => i.category_id === cat.id) ? setDelCat(cat) : deleteCategory(cat))} />
-                      <button onClick={() => setEditing(blank(cat.id))} className="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[14px] font-semibold hover:bg-black/5">
-                        <Icon name="plus" size={15} stroke={2.2} /> Prato aqui
+                      <button onClick={() => setEditing(blank(cat.id))} className="ml-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[14px] font-semibold hover:bg-black/5">
+                        <Icon name="plus" size={15} stroke={2.2} /> Prato
                       </button>
                     </>
                   )}
@@ -233,7 +233,7 @@ export default function Cardapio() {
               </div>
             )}
             {list.length === 0 && <p className="rounded-2xl border border-dashed border-black/15 px-4 py-6 text-center text-[14px] text-black/60">Nenhum prato nesta categoria ainda.</p>}
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {list.map((i) => (
                 <article key={i.id} className="card flex gap-3.5 p-3.5">
                   <button type="button" onClick={() => edit(i)} aria-label={`Editar ${i.name}`} className={`shrink-0 ${i.available ? "" : "opacity-50"}`}>
@@ -242,7 +242,7 @@ export default function Cardapio() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start gap-1">
                       <button type="button" onClick={() => edit(i)} className={`min-w-0 flex-1 text-left ${i.available ? "" : "opacity-50"}`}>
-                        <p className="truncate font-display text-[16.5px] font-bold leading-tight">{i.name}</p>
+                        <p className="line-clamp-2 font-display text-[16.5px] font-bold leading-tight">{i.name}</p>
                         {i.caption && <p className="truncate text-[13px] font-semibold text-brand">{i.caption}</p>}
                         <p className="mt-1 line-clamp-1 text-[13.5px] text-black/55">
                           <b className="tnum text-[14.5px] text-ink">{brl(i.price_cents)}</b>
@@ -270,7 +270,7 @@ export default function Cardapio() {
                     <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-2">
                       <label className="flex items-center gap-2 text-[13px] font-semibold">
                         <Switch on={i.available} onChange={(v) => quick(i, { available: v })} label={`${i.name} disponível`} />
-                        <span className={i.available ? "text-black/70" : "text-red-700"}>{i.available ? "Disponível" : "Esgotado"}</span>
+                        <span className={i.available ? "text-black/70 max-[400px]:sr-only" : "text-red-700"}>{i.available ? "Disponível" : "Esgotado"}</span>
                       </label>
                       <ModelBadge item={i} onClick={() => edit(i, "3d")} />
                     </div>
@@ -631,12 +631,12 @@ function SellFields({ f, setF, others }: { f: Draft; setF: React.Dispatch<React.
       </section>
 
       <div className="space-y-3 rounded-2xl bg-cream p-4">
-        <SwitchRow on={!!f.promote} onChange={(v) => setF({ ...f, promote: v })} title="Quero vender mais este prato" text="Ele ganha prioridade nas sugestões e o garçom de IA oferece quando fizer sentido." />
+        <SwitchRow on={!!f.promote} onChange={(v) => setF({ ...f, promote: v })} title="Quero vender mais este prato" text="Ele ganha prioridade nas sugestões que o cliente vê ao montar o pedido." />
       </div>
 
       <section>
         <h3 className="text-[16px] font-bold">Alergênicos</h3>
-        <p className="mt-0.5 text-[13.5px] text-black/55">Marque o que o prato contém. O cliente vê na tela do prato, e o garçom de IA só responde sobre alergia quando a ficha estiver conferida.</p>
+        <p className="mt-0.5 text-[13.5px] text-black/55">Marque o que o prato contém. O cliente vê na tela do prato.</p>
         <div className="mt-2.5 flex flex-wrap gap-1.5">
           {ALLERGENS.map((a) => (
             <button key={a.id} type="button" aria-pressed={allergens.includes(a.id)} onClick={() => setF({ ...f, allergens: allergens.includes(a.id) ? allergens.filter((x) => x !== a.id) : [...allergens, a.id], allergens_known: true })} className={chip(allergens.includes(a.id))}>

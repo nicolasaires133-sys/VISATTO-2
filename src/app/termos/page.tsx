@@ -42,8 +42,8 @@ export default function Termos() {
 
       <h2>Medidas em 3D e inteligência artificial</h2>
       <ul>
-        <li>O tamanho mostrado em 3D e na mesa é uma aproximação feita a partir do escaneamento. O restaurante deve conferir as medidas antes de publicar.</li>
-        <li>O garçom de IA, as traduções e as sugestões de texto podem errar. Eles seguem as informações do cardápio e não substituem a confirmação da equipe, especialmente em casos de alergia.</li>
+        <li>O tamanho mostrado em 3D e na mesa é uma aproximação feita a partir do modelo 3D. O restaurante deve conferir as medidas antes de publicar.</li>
+        <li>As traduções e as sugestões de texto feitas com IA podem errar. Eles seguem as informações do cardápio e não substituem a confirmação da equipe, especialmente em casos de alergia.</li>
       </ul>
 
       <h2>Uso proibido</h2>
