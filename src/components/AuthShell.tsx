@@ -1,4 +1,5 @@
 // Moldura das telas de entrar e criar conta: no computador, o prato sob a luz à esquerda e o formulário à direita.
+import { demoFile } from "@/lib/demoModels";
 import Link from "next/link";
 import Logo from "@/components/Logo";
 
@@ -10,7 +11,7 @@ export default function AuthShell({ title, sub, side, children }: { title: strin
         <Link href="/" className="relative inline-flex"><Logo size={34} /></Link>
         <div className="relative mx-auto w-full max-w-[380px]">
           <div className="relative aspect-square">
-            <img src="/demo/tiramisu.jpg" alt="" className="h-full w-full rounded-[28px] object-cover opacity-95" />
+            <img src={demoFile("tiramisu", "jpg")} alt="" className="h-full w-full rounded-[28px] object-cover opacity-95" />
             <svg aria-hidden viewBox="0 0 100 100" className="absolute inset-[-6%] h-[112%] w-[112%] overflow-visible">
               {["M2 14V6Q2 2 6 2H14", "M86 2H94Q98 2 98 6V14", "M98 86V94Q98 98 94 98H86", "M14 98H6Q2 98 2 94V86"].map((d) => (
                 <path key={d} d={d} fill="none" stroke="#E4572E" strokeWidth="1.6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />

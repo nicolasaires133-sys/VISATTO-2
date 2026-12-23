@@ -53,6 +53,11 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // luz de estúdio do visualizador: mudou? troque o número no nome do arquivo
+        source: "/luz/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
         // modelo com versão no endereço (?v=6) nunca muda: o celular guarda e não baixa de novo
         source: "/:path*.(glb|usdz|jpg)",
         has: [{ type: "query", key: "v" }],

@@ -267,7 +267,7 @@ function Engineering({ e }: { e: any }) {
         </div>
       ) : (
         <>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {(["estrela", "quebra", "burro", "abacaxi"] as const).map((k) => {
               const list = e.items.filter((x: any) => x.cls === k);
               const m = ENG[k];
@@ -280,7 +280,7 @@ function Engineering({ e }: { e: any }) {
                     <ul className="mt-2 space-y-2.5">
                       {list.map((x: any) => (
                         <li key={x.id} className="text-[13.5px]">
-                          <p className="flex justify-between gap-2 font-semibold"><span className="truncate">{x.name}</span><span className="tnum shrink-0 text-black/60">{x.qty} vendidos · sobra {brl(x.margin_cents)}</span></p>
+                          <p className="flex flex-wrap justify-between gap-x-2 font-semibold"><span className="truncate">{x.name}</span><span className="tnum shrink-0 text-black/60">{x.qty} vendidos · sobra {brl(x.margin_cents)}</span></p>
                           <p className="mt-0.5 text-black/65">{x.action}</p>
                         </li>
                       ))}

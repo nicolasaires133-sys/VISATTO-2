@@ -1,6 +1,7 @@
 "use client";
 // Os pratos do restaurante de exemplo passando de lado, cada um girando em 3D com a medida real.
 // No computador, a rolagem vertical vira movimento horizontal; no celular, é um carrossel de arrastar.
+import { demoFile } from "@/lib/demoModels";
 import Link from "next/link";
 import { useRef } from "react";
 import Model from "./Model";
@@ -8,15 +9,17 @@ import SeeOnTable from "./SeeOnTable";
 import { useScrollScene } from "./useScroll";
 
 const DISHES = [
-  { id: "pizza", src: "/demo/pizza.glb?v=6", name: "Pizza Calabresa Grande", price: "R$ 74,90", size: "40 cm", orbit: "0deg 58deg 105%" },
-  { id: "x-tudo", src: "/demo/burger-x-tudo.glb?v=6", name: "X-Tudo", price: "R$ 39,90", size: "11 cm", orbit: "20deg 72deg 115%" },
-  { id: "frango-catupiry", src: "/demo/pizza-frango-catupiry.glb?v=6", name: "Pizza Frango com Catupiry", price: "R$ 76,90", size: "40 cm", orbit: "0deg 58deg 105%" },
-  { id: "lasanha", src: "/demo/lasanha.glb?v=6", name: "Lasanha à Bolonhesa", price: "R$ 62,00", size: "26 cm", orbit: "0deg 62deg 110%" },
-  { id: "shawarma", src: "/demo/shawarma.glb?v=6", name: "Shawarma de Frango", price: "R$ 34,00", size: "19 cm", orbit: "0deg 60deg 105%" },
-  { id: "acai", src: "/demo/acai.glb?v=6", name: "Açaí 500 ml", price: "R$ 22,00", size: "500 ml", orbit: "0deg 72deg 115%" },
-  { id: "tiramisu", src: "/demo/tiramisu.glb?v=6", name: "Tiramisù da Casa", price: "R$ 29,00", size: "22 cm", orbit: "0deg 64deg 112%" },
-  { id: "pudim", src: "/demo/pudim.glb?v=6", name: "Pudim de Leite", price: "R$ 22,00", size: "20 cm", orbit: "0deg 60deg 108%" },
-  { id: "brownie", src: "/demo/brownie.glb?v=6", name: "Brownie com Sorvete", price: "R$ 27,00", size: "8 cm", orbit: "0deg 64deg 112%" },
+  { id: "pizza", src: demoFile("pizza", "glb"), name: "Pizza Calabresa Grande", price: "R$ 74,90", orbit: "0deg 58deg 105%" },
+  { id: "x-tudo", src: demoFile("burger-x-tudo", "glb"), name: "X-Tudo", price: "R$ 39,90", orbit: "20deg 72deg 115%" },
+  { id: "frango-catupiry", src: demoFile("pizza-frango-catupiry", "glb"), name: "Pizza Frango com Catupiry", price: "R$ 76,90", orbit: "0deg 58deg 105%" },
+  { id: "cappuccino", src: demoFile("cappuccino", "glb"), name: "Cappuccino Cremoso", price: "R$ 14,90", orbit: "-20deg 60deg 122%" },
+  { id: "lasanha", src: demoFile("lasanha", "glb"), name: "Lasanha à Bolonhesa", price: "R$ 62,00", orbit: "0deg 62deg 110%" },
+  { id: "shawarma", src: demoFile("shawarma", "glb"), name: "Shawarma de Frango", price: "R$ 34,00", orbit: "0deg 60deg 105%" },
+  { id: "cheesecake", src: demoFile("cheesecake", "glb"), name: "Cheesecake de Frutas Vermelhas", price: "R$ 22,90", orbit: "25deg 62deg 110%" },
+  { id: "acai", src: demoFile("acai", "glb"), name: "Açaí 500 ml", price: "R$ 22,00", orbit: "0deg 72deg 115%" },
+  { id: "tiramisu", src: demoFile("tiramisu", "glb"), name: "Tiramisù da Casa", price: "R$ 29,00", orbit: "0deg 64deg 112%" },
+  { id: "pudim", src: demoFile("pudim", "glb"), name: "Pudim de Leite", price: "R$ 22,00", orbit: "0deg 60deg 108%" },
+  { id: "brownie", src: demoFile("brownie", "glb"), name: "Brownie com Sorvete", price: "R$ 27,00", orbit: "0deg 64deg 112%" },
 ];
 
 export default function Gallery() {

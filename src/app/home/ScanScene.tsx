@@ -1,6 +1,7 @@
 "use client";
 // O cardápio 3D feito pela equipe: o prato gira no centro e um anel de marcas vai acendendo enquanto
 // os três passos do serviço aparecem ao lado conforme a rolagem.
+import { demoFile } from "@/lib/demoModels";
 import { useRef } from "react";
 import Model, { type ModelHandle } from "./Model";
 import { lerp, seg, useScrollScene } from "./useScroll";
@@ -55,7 +56,7 @@ export default function ScanScene() {
               })}
             </svg>
             <div className="absolute inset-[11%]">
-              <Model ref={model} src="/demo/lasanha.glb?v=6" alt="Lasanha em 3D" autoRotate={false} orbit="0deg 70deg 112%" decay={120} className="h-full w-full" />
+              <Model ref={model} src={demoFile("lasanha", "glb")} alt="Lasanha em 3D" autoRotate={false} orbit="0deg 70deg 112%" decay={120} className="h-full w-full" />
             </div>
             <p className="absolute inset-x-0 -bottom-[7%] text-center text-[13px] font-semibold text-white/60">Montando o 3D <span ref={pct} className="tnum text-white">0%</span></p>
           </div>

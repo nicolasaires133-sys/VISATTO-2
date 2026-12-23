@@ -78,8 +78,8 @@ const Model = forwardRef<ModelHandle, Props>(function Model(
           shadow-intensity={String(shadow)}
           shadow-softness="0.9"
           exposure={String(exposure)}
-          environment-image="neutral"
-          tone-mapping="aces"
+          environment-image="/luz/estudio-1.hdr"
+          tone-mapping="neutral"
           loading="eager"
           style={{
             width: "100%",

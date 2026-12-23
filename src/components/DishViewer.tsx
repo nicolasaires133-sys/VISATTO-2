@@ -295,7 +295,7 @@ export default function DishViewer({
             max-camera-orbit="auto 88deg auto"
             shadow-intensity="1"
             shadow-softness="0.9"
-            environment-image="legacy"
+            environment-image="/luz/estudio-1.hdr"
             exposure="1"
             loading="eager"
             reveal="auto"

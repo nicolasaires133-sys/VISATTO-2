@@ -2,6 +2,7 @@
 // Abertura cinematográfica: a pizza em 3D, enorme, sob uma luz de restaurante. Rolando, ela gira para a
 // vista de cima e o texto troca de "Antes do pedido" para "Tamanho real" e "Só a câmera".
 // Toda a cena é presa na tela e conduzida pela rolagem; sem rolar, o prato gira devagar sozinho.
+import { demoFile } from "@/lib/demoModels";
 import { TableFloor } from "./Backdrop";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
@@ -44,7 +45,7 @@ export default function Hero() {
       const top = seg(p, 0.26, 0.5) * (1 - seg(p, 0.7, 0.9) * 0.6);
       const theta = -25 + spin + p * 140;
       const phi = lerp(74, 4, top);
-      const radius = `${lerp(98, 124, top).toFixed(0)}%`;
+      const radius = `${lerp(107, 126, top).toFixed(0)}%`;
       model.current?.orbit(theta, phi, radius);
     };
     raf = requestAnimationFrame(loop);
@@ -66,10 +67,10 @@ export default function Hero() {
         >
           <Model
             ref={model}
-            src="/demo/pizza.glb?v=6"
+            src={demoFile("pizza", "glb")}
             alt="Pizza calabresa em 3D"
             autoRotate={false}
-            orbit="-25deg 74deg 98%"
+            orbit="-25deg 74deg 107%"
             exposure={1.12}
             shadow={1.2}
             decay={140}

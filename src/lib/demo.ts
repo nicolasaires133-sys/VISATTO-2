@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import { getDB, newId } from "@/lib/db";
+import { DEMO_V, demoDims, type DemoModel } from "@/lib/demoModels";
 
 // Cria o restaurante de demonstração "Cantina da Nonna" (usado no botão "Ver demonstração" do site).
 // Em produção ele é criado sozinho na primeira visita ao cardápio de exemplo, com senha aleatória
@@ -45,6 +46,18 @@ const MENU: [string, [string, string, number, number, string[], boolean][]][] = 
     ["Panna Cotta com Frutas Vermelhas", "Creme de baunilha com calda de frutas vermelhas.", 24.0, 1, ["sem glúten"], false],
     ["Pudim de Leite", "Pudim cremoso de leite condensado com calda de caramelo. Fatia generosa.", 22.0, 1, ["sem glúten"], false],
     ["Brownie com Sorvete", "Brownie de chocolate meio amargo, sorvete de creme e calda quente de chocolate.", 27.0, 1, [], false],
+  ]],
+  ["Cafeteria", [
+    ["Café Espresso", "Grãos especiais, torra média, com crema densa. Acompanha biscoitinho.", 7.5, 1, ["vegetariano"], false],
+    ["Cappuccino Cremoso", "Espresso, leite vaporizado e espuma cremosa. Xícara de 240 ml.", 14.9, 1, ["mais pedido", "vegetariano"], true],
+    ["Pão de Queijo (6 un.)", "Assado na hora, com queijo da Canastra. Casquinha crocante e miolo macio.", 16.9, 2, ["vegetariano", "sem glúten"], false],
+    ["Croissant de Manteiga", "Massa folhada fermentada por 24 horas, com manteiga de verdade.", 13.9, 1, ["vegetariano"], false],
+    ["Coxinha de Frango (2 un.)", "Massa de batata, frango desfiado bem temperado e casquinha crocante.", 15.9, 1, [], false],
+    ["Misto Quente", "Pão de forma na chapa, presunto e queijo derretido.", 14.9, 1, [], false],
+    ["Pão na Chapa", "Pão francês dourado na manteiga.", 8.9, 1, ["vegetariano"], false],
+    ["Bolo de Cenoura com Chocolate", "Fatia alta e fofinha, com cobertura de brigadeiro.", 15.9, 1, ["vegetariano"], false],
+    ["Cheesecake de Frutas Vermelhas", "Base crocante, creme de queijo e calda de frutas vermelhas.", 22.9, 1, ["novidade", "vegetariano"], false],
+    ["Cookies com Gotas de Chocolate (3 un.)", "Crocantes por fora, macios por dentro.", 16.9, 1, ["vegetariano"], false],
   ]],
   ["Bebidas", [
     ["Coca-Cola 2L", "Gelada.", 16.0, 4, [], false],
@@ -125,33 +138,39 @@ async function create(randomPassword: boolean): Promise<{ created: boolean; pass
   return { created: true, password };
 }
 
-// medidas dos hambúrgueres (pão de 11 cm), tiradas dos arquivos
-const BURGER_DIMS: [string, string, { w: number; d: number; h: number }][] = [
-  ["X-Burger", "burger-x-burger", { w: 12.1, d: 12.1, h: 7.7 }],
-  ["X-Salada", "burger-x-salada", { w: 13.3, d: 13.3, h: 8.7 }],
-  ["X-Egg", "burger-x-egg", { w: 12.2, d: 12.2, h: 8.1 }],
-  ["X-Bacon", "burger-x-bacon", { w: 13.2, d: 12.1, h: 8.1 }],
-  ["X-Tudo", "burger-x-tudo", { w: 13.5, d: 13.3, h: 9.8 }],
-];
-// Pratos com 3D (modelos de demonstração em tamanho real, em /public/demo). Trocou um arquivo? Aumente DEMO_V.
-const DEMO_V = 6;
-const MODELS: [string, string, number, { w: number; d: number; h: number }][] = [
-  ["Pizza Calabresa Grande", "pizza", 43.2, { w: 43.2, d: 43.2, h: 4 }],
-  ["Pizza Margherita Grande", "pizza-margherita", 43.2, { w: 43.2, d: 43.2, h: 4 }],
-  ["Pizza Quatro Queijos Grande", "pizza-quatro-queijos", 43.2, { w: 43.2, d: 43.2, h: 4 }],
-  ["Pizza Mussarela Grande", "pizza-mussarela", 43.2, { w: 43.2, d: 43.2, h: 4 }],
-  ["Pizza Frango com Catupiry Grande", "pizza-frango-catupiry", 43.2, { w: 43.2, d: 43.2, h: 4.1 }],
-  ["Pizza Frango com Bacon Grande", "pizza-frango-bacon", 43.2, { w: 43.2, d: 43.2, h: 4 }],
-  ["Pizza Bacon com Cheddar Grande", "pizza-bacon-cheddar", 43.2, { w: 43.2, d: 43.2, h: 4 }],
-  ["Pizza Portuguesa Grande", "pizza-portuguesa", 43.2, { w: 43.2, d: 43.2, h: 4 }],
-  ["Pizza Pepperoni Grande", "pizza-pepperoni", 43.2, { w: 43.2, d: 43.2, h: 4 }],
-  ["Pizza de Brigadeiro Grande", "pizza-brigadeiro", 43.2, { w: 43.2, d: 43.2, h: 4.7 }],
-  ...BURGER_DIMS.map(([name, file, dims]) => [name, file, dims.w, dims] as [string, string, number, { w: number; d: number; h: number }]),
-  ["Lasanha à Bolonhesa", "lasanha", 26, { w: 26, d: 26, h: 7.6 }],
-  ["Tiramisù da Casa", "tiramisu", 22, { w: 22, d: 22, h: 7.8 }],
-  ["Panna Cotta com Frutas Vermelhas", "pannacotta", 18, { w: 18, d: 18, h: 6.8 }],
-  ["Pudim de Leite", "pudim", 26, { w: 26, d: 26, h: 6.6 }],
-  ["Brownie com Sorvete", "brownie", 20, { w: 20, d: 20, h: 9.5 }],
+// Pratos com 3D: nome no cardápio e arquivo em /public/demo (medidas em demoDims.json, tiradas dos próprios arquivos)
+const MODELS: [string, DemoModel][] = [
+  ["Pizza Calabresa Grande", "pizza"],
+  ["Pizza Margherita Grande", "pizza-margherita"],
+  ["Pizza Quatro Queijos Grande", "pizza-quatro-queijos"],
+  ["Pizza Broto Margherita", "pizza-broto"],
+  ["Pizza Mussarela Grande", "pizza-mussarela"],
+  ["Pizza Frango com Catupiry Grande", "pizza-frango-catupiry"],
+  ["Pizza Frango com Bacon Grande", "pizza-frango-bacon"],
+  ["Pizza Bacon com Cheddar Grande", "pizza-bacon-cheddar"],
+  ["Pizza Portuguesa Grande", "pizza-portuguesa"],
+  ["Pizza Pepperoni Grande", "pizza-pepperoni"],
+  ["Pizza de Brigadeiro Grande", "pizza-brigadeiro"],
+  ["X-Burger", "burger-x-burger"],
+  ["X-Salada", "burger-x-salada"],
+  ["X-Egg", "burger-x-egg"],
+  ["X-Bacon", "burger-x-bacon"],
+  ["X-Tudo", "burger-x-tudo"],
+  ["Lasanha à Bolonhesa", "lasanha"],
+  ["Tiramisù da Casa", "tiramisu"],
+  ["Panna Cotta com Frutas Vermelhas", "pannacotta"],
+  ["Pudim de Leite", "pudim"],
+  ["Brownie com Sorvete", "brownie"],
+  ["Café Espresso", "cafe-espresso"],
+  ["Cappuccino Cremoso", "cappuccino"],
+  ["Pão de Queijo (6 un.)", "pao-de-queijo"],
+  ["Croissant de Manteiga", "croissant"],
+  ["Coxinha de Frango (2 un.)", "coxinha"],
+  ["Misto Quente", "misto-quente"],
+  ["Pão na Chapa", "pao-na-chapa"],
+  ["Bolo de Cenoura com Chocolate", "bolo-cenoura"],
+  ["Cheesecake de Frutas Vermelhas", "cheesecake"],
+  ["Cookies com Gotas de Chocolate (3 un.)", "cookies"],
 ];
 
 /** Demonstração antiga: acrescenta os pratos novos do cardápio que ainda não existem nela. */
@@ -178,7 +197,8 @@ async function ensureItems(db: Awaited<ReturnType<typeof getDB>>, rid: string) {
 }
 /** Põe os modelos 3D nos pratos. onlyMissing: só nos pratos que ainda não têm 3D (demonstração antiga). */
 async function applyModels(db: Awaited<ReturnType<typeof getDB>>, rid: string, onlyMissing: boolean) {
-  for (const [name, file, width, dims] of MODELS) {
+  for (const [name, file] of MODELS) {
+    const dims = demoDims(file), width = dims.w;
     await db.query(
       `UPDATE items SET model_status='pronto', model_published=TRUE, model_glb_url=$3, model_usdz_url=$4, model_width_cm=$5,
               model_dims=$6::jsonb, model_progress=100, image=$7, model_updated_at=NOW()
@@ -187,13 +207,15 @@ async function applyModels(db: Awaited<ReturnType<typeof getDB>>, rid: string, o
     );
   }
   // medidas dos modelos refeitos (pizza, lasanha e tiramisù novos)
-  for (const [, file, width, dims] of MODELS)
+  for (const [, file] of MODELS) {
+    const dims = demoDims(file), width = dims.w;
     // versão nova do arquivo (?v=) para o celular não mostrar o modelo antigo guardado
     await db.query(
       `UPDATE items SET model_dims=$2::jsonb, model_width_cm=$3, model_glb_url=$5, model_usdz_url=$6, image=$7
         WHERE restaurant_id=$1 AND (model_glb_url=$4 OR model_glb_url LIKE $4 || '?v=%')`,
       [rid, JSON.stringify(dims), width, `/demo/${file}.glb`, `/demo/${file}.glb?v=${DEMO_V}`, `/demo/${file}.usdz?v=${DEMO_V}`, `/demo/${file}.jpg?v=${DEMO_V}`]
     );
+  }
 }
 
 /** Opções, adicionais e promoções de exemplo (só em pratos que ainda não têm nada disso). */
@@ -245,6 +267,10 @@ async function applyExtras(db: Awaited<ReturnType<typeof getDB>>, rid: string) {
     ["Tiramisù da Casa", "O doce mais pedido da casa"],
     ["Pudim de Leite", "Lisinho, sem furinhos"],
     ["Suco de Laranja Natural 500ml", "Espremido na hora"],
+    ["Cappuccino Cremoso", "O preferido da tarde · bem cremoso"],
+    ["Pão de Queijo (6 un.)", "Sai quentinho do forno"],
+    ["Bolo de Cenoura com Chocolate", "Igual ao da vó"],
+    ["Cheesecake de Frutas Vermelhas", "Novidade da casa"],
   ];
   for (const [n, c] of captions)
     await db.query(`UPDATE items SET caption=$3 WHERE restaurant_id=$1 AND name=$2 AND COALESCE(caption,'')=''`, [rid, n, c]);
@@ -299,6 +325,16 @@ async function applySell(db: Awaited<ReturnType<typeof getDB>>, rid: string, onl
     ["Panna Cotta com Frutas Vermelhas", { allergens: ["leite"], cost: 6 }],
     ["Pudim de Leite", { allergens: ["leite", "ovo"], cost: 5 }],
     ["Brownie com Sorvete", { allergens: ["gluten", "leite", "ovo"], cost: 8 }],
+    ["Café Espresso", { allergens: ["gluten"], pairs: ["Pão de Queijo (6 un.)", "Bolo de Cenoura com Chocolate"], cost: 1.8 }],
+    ["Cappuccino Cremoso", { allergens: ["leite", "gluten"], pairs: ["Croissant de Manteiga", "Cheesecake de Frutas Vermelhas"], cost: 3.6, promote: true }],
+    ["Pão de Queijo (6 un.)", { allergens: ["leite", "ovo"], pairs: ["Café Espresso"], cost: 4.5 }],
+    ["Croissant de Manteiga", { allergens: ["gluten", "leite", "ovo"], pairs: ["Cappuccino Cremoso"], cost: 4 }],
+    ["Coxinha de Frango (2 un.)", { allergens: ["gluten", "leite", "ovo"], pairs: ["Suco de Laranja Natural 500ml"], cost: 4.6 }],
+    ["Misto Quente", { allergens: ["gluten", "leite"], pairs: ["Suco de Laranja Natural 500ml"], cost: 4.4 }],
+    ["Pão na Chapa", { allergens: ["gluten", "leite"], pairs: ["Café Espresso"], cost: 1.7 }],
+    ["Bolo de Cenoura com Chocolate", { allergens: ["gluten", "leite", "ovo"], pairs: ["Café Espresso"], cost: 4 }],
+    ["Cheesecake de Frutas Vermelhas", { allergens: ["gluten", "leite", "ovo"], pairs: ["Cappuccino Cremoso"], cost: 7 }],
+    ["Cookies com Gotas de Chocolate (3 un.)", { allergens: ["gluten", "leite", "ovo"], pairs: ["Cappuccino Cremoso"], cost: 4.2 }],
     ["Coca-Cola 2L", { allergens: [], cost: 7 }],
     ["Suco de Laranja Natural 500ml", { allergens: [], dayparts: ["almoco"], cost: 3 }],
     ["Vinho Tinto da Casa (taça)", { allergens: [], dayparts: ["noite"], cost: 8 }],

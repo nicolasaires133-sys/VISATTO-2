@@ -1,6 +1,7 @@
 "use client";
 // "Na sua mesa": o celular sobe, a câmera mostra a mesa de madeira, o alvo encontra o lugar e o tiramisù
 // pousa no tamanho real. É uma encenação do "Ver na mesa" do cardápio, conduzida pela rolagem.
+import { demoFile } from "@/lib/demoModels";
 import { useRef } from "react";
 import Model, { type ModelHandle } from "./Model";
 import SeeOnTable from "./SeeOnTable";
@@ -59,7 +60,7 @@ export default function ARScene() {
 
               {/* o prato */}
               <div className="absolute inset-x-[-10%] top-[22%] h-[64%]" style={{ opacity: "var(--land)", transform: "translateY(calc((1 - var(--land)) * -18%)) scale(calc(0.9 + var(--land) * 0.1))" }}>
-                <Model ref={model} src="/demo/tiramisu.glb?v=6" alt="Tiramisù em 3D pousado na mesa" autoRotate={false} orbit="-30deg 66deg 118%" exposure={1.15} shadow={1.4} decay={160} className="h-full w-full" />
+                <Model ref={model} src={demoFile("tiramisu", "glb")} alt="Tiramisù em 3D pousado na mesa" autoRotate={false} orbit="-30deg 66deg 118%" exposure={1.15} shadow={1.4} decay={160} className="h-full w-full" />
               </div>
 
               {/* interface do "ver na mesa" */}
