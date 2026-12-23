@@ -1,10 +1,12 @@
 "use client";
 // Página para experimentar o "Ver na mesa" com os pratos de exemplo, aberta pelo QR ou pelo botão da página inicial.
 import Link from "next/link";
-import { use } from "react";
+import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 import DishViewer from "@/components/DishViewer";
 import Logo from "@/components/Logo";
+import Icon from "@/components/Icon";
+import { CAT_ICON } from "@/lib/catIcons";
 import { demoDims, demoFile, type DemoModel } from "@/lib/demoModels";
 
 type Prato = { file: DemoModel; name: string; short?: string; desc: string };
@@ -44,11 +46,22 @@ const PRATOS: Record<string, Prato> = {
   pannacotta: P("pannacotta", "Panna Cotta", "Panna Cotta", "Creme de baunilha com calda e frutas vermelhas."),
 };
 
+// a ordem aqui é a ordem na tela; todo prato de PRATOS precisa estar em uma categoria
+const CATEGORIAS: { id: string; nome: string; icone: string; pratos: string[] }[] = [
+  { id: "pizzas", nome: "Pizzas", icone: "pizza", pratos: ["pizza", "margherita", "mussarela", "frango-catupiry", "portuguesa", "pepperoni", "quatro-queijos", "bacon-cheddar", "frango-bacon", "brigadeiro"] },
+  { id: "hamburgueres", nome: "Hambúrgueres", icone: "burger", pratos: ["x-burger", "x-salada", "x-egg", "x-bacon", "x-tudo"] },
+  { id: "cafeteria", nome: "Cafeteria", icone: "cafe", pratos: ["espresso", "cappuccino", "pao-de-queijo", "croissant", "coxinha", "misto-quente", "pao-na-chapa", "bolo-cenoura", "cheesecake", "cookies"] },
+  { id: "pratos", nome: "Pratos", icone: "prato", pratos: ["lasanha", "shawarma"] },
+  { id: "sobremesas", nome: "Sobremesas", icone: "sobremesa", pratos: ["acai", "pudim", "brownie", "tiramisu", "pannacotta"] },
+];
+
 export default function Ver({ params }: { params: Promise<{ prato: string }> }) {
   const { prato } = use(params);
   const router = useRouter();
-  const p = PRATOS[prato] ?? PRATOS.pizza;
-  const outros = Object.entries(PRATOS).filter(([k]) => k !== (PRATOS[prato] ? prato : "pizza"));
+  const atual = PRATOS[prato] ? prato : "pizza";
+  const p = PRATOS[atual];
+  const [cat, setCat] = useState(() => CATEGORIAS.find((c) => c.pratos.includes(atual))?.id ?? CATEGORIAS[0].id);
+  const aberta = CATEGORIAS.find((c) => c.id === cat) ?? CATEGORIAS[0];
   return (
     <main className="mx-auto min-h-dvh max-w-md bg-white px-4 pb-10 pt-5">
       <Link href="/" className="inline-block text-ink"><Logo size={26} /></Link>
@@ -57,12 +70,25 @@ export default function Ver({ params }: { params: Promise<{ prato: string }> }) 
       <div className="mt-4">
         <DishViewer model={{ glb: demoFile(p.file, "glb"), usdz: demoFile(p.file, "usdz"), dims: demoDims(p.file) }} alt={`${p.name} em 3D`} height={340} hideDims color="#E4572E" arTitle={p.name} arSubtitle="Cardápio de exemplo do Visatto" arAction="Quero no meu restaurante" onArAction={() => router.push("/cadastro")} />
       </div>
-      <p className="mt-6 text-[14px] font-semibold text-slate">Ver outro prato</p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {outros.map(([k, o]) => (
-          <Link key={k} href={`/ver/${k}`} className="btn-ghost h-10 px-3.5 text-[14px]">{o.short ?? o.name.split(" ")[0]}</Link>
+      <h2 className="mt-7 text-[18px] font-bold">Escolha outro prato</h2>
+      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Categorias">
+        {CATEGORIAS.map((c) => (
+          <button key={c.id} type="button" aria-pressed={c.id === cat} onClick={() => setCat(c.id)}
+            className={`flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[14px] font-semibold ${c.id === cat ? "bg-ink text-white" : "bg-black/5 text-black/70"}`}>
+            <Icon name={CAT_ICON[c.icone]} size={17} /> {c.nome}
+          </button>
         ))}
       </div>
+      <ul className="mt-4 grid grid-cols-3 gap-x-3 gap-y-4" aria-label={aberta.nome}>
+        {aberta.pratos.map((k) => (
+          <li key={k}>
+            <Link href={`/ver/${k}`} aria-current={k === atual ? "page" : undefined} className="block text-center">
+              <img src={demoFile(PRATOS[k].file, "jpg")} alt="" loading="lazy" className={`aspect-square w-full rounded-2xl object-cover ${k === atual ? "ring-2 ring-ink ring-offset-2" : ""}`} />
+              <span className="mt-1.5 block text-[13px] font-semibold leading-tight">{PRATOS[k].short ?? PRATOS[k].name}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
       <div className="mt-8 rounded-2xl bg-cream p-4">
         <p className="text-[15px] font-bold">Quer isso no seu restaurante?</p>
         <p className="mt-1 text-[14px] text-slate">A nossa equipe faz os seus pratos em 3D, sob medida.</p>
