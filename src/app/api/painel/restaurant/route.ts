@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDB } from "@/lib/db";
 import { owner, ok, fail, toCents } from "@/lib/http";
 import { aiEnabled, waiterEnabled } from "@/lib/ai";
+import { isAdminAccount } from "@/lib/admin";
 import { readLoyalty } from "@/lib/loyalty";
 import { readMode, readPayMethods, readZones } from "@/lib/delivery";
 import { normalizePixKey } from "@/lib/pix";
@@ -18,7 +19,7 @@ export async function GET() {
     [r.id]
   );
   const { readHours } = await import("@/lib/hours");
-  return ok({ restaurant: { ...r, loyalty: readLoyalty(r.loyalty), hours: readHours(r.hours), delivery_zones: readZones(r.delivery_zones), delivery_mode: readMode(r.delivery_mode), pay_methods: readPayMethods(r.pay_methods) }, aiEnabled: aiEnabled(), waiter: waiterEnabled(), counts: c });
+  return ok({ restaurant: { ...r, loyalty: readLoyalty(r.loyalty), hours: readHours(r.hours), delivery_zones: readZones(r.delivery_zones), delivery_mode: readMode(r.delivery_mode), pay_methods: readPayMethods(r.pay_methods) }, aiEnabled: aiEnabled(), waiter: waiterEnabled(), counts: c, team: isAdminAccount(r.id) });
 }
 
 export async function PUT(req: Request) {

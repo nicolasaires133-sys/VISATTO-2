@@ -170,7 +170,16 @@ export async function publicMenu(slug: string) {
   delete pub.pix_name;
   delete pub.pix_city;
   const { waiterEnabled } = await import("./ai");
-  const [bought, popular] = await Promise.all([boughtTogether(r.id), popularItems(r.id)]);
+  const db = await getDB();
+  const [bought, popular, cup] = await Promise.all([
+    boughtTogether(r.id),
+    popularItems(r.id),
+    r.delivery_enabled || r.pickup_enabled
+      ? db.query(`SELECT 1 FROM coupons WHERE restaurant_id=$1 AND active AND (expires_on IS NULL OR expires_on >= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date) LIMIT 1`, [r.id]).catch(() => [])
+      : [],
+  ]);
+  // só diz que existe cupom; os códigos nunca vão no cardápio
+  pub.has_coupons = cup.length > 0;
   const { categoryIcon } = await import("./catIcons");
   return { restaurant: pub, categories: categories.map((c) => ({ ...c, icon: categoryIcon(c.name, c.icon) })), items: publicItems(items, bought, popular), waiter: waiterEnabled() };
 }

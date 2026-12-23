@@ -104,6 +104,8 @@ export type PublicRestaurant = {
   delivery_eta?: string;
   delivery_mode?: import("./delivery").DeliveryMode;
   delivery_zones?: import("./delivery").Zone[];
+  /** a loja tem cupom valendo: mostra o campo na sacola */
+  has_coupons?: boolean;
   free_delivery_cents?: number;
   pix_name?: string;
   pix_city?: string;

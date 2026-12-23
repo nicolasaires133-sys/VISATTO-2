@@ -6,8 +6,13 @@ let scanToken: string | null = null;
 export function setScanToken(t: string | null) {
   scanToken = t;
 }
+let teamMode = false;
+/** Área da equipe: as chamadas do 3D valem para o prato de qualquer restaurante (o servidor confere a conta). */
+export function setTeamMode(on: boolean) {
+  teamMode = on;
+}
 function authHeaders(): Record<string, string> {
-  return scanToken ? { "x-scan-token": scanToken } : {};
+  return scanToken ? { "x-scan-token": scanToken } : teamMode ? { "x-equipe": "1" } : {};
 }
 
 export async function api<T = any>(url: string, opts: { method?: string; body?: unknown; timeoutMs?: number } = {}): Promise<T> {

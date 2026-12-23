@@ -22,6 +22,18 @@
   --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/* tamanho de letra em px que respeita a opção "Letras maiores" do cardápio (fs-14, fs-13.5...) */
+@utility fs-* {
+  font-size: calc(--value(number) * 1px * var(--letras, 1));
+}
+html[data-letras="g"] {
+  --letras: 1.2;
+  --text-xs: 0.9rem;
+  --text-sm: 1.05rem;
+  --text-base: 1.2rem;
+  --text-lg: 1.32rem;
+}
+
 html,
 body {
   background: var(--color-porcelain);
@@ -186,7 +198,10 @@ details.faq[open]::details-content { block-size: auto; }
 /* Comanda do pedido: só existe na impressão */
 .print-ticket { display: none; }
 
+@page { margin: 12mm; }
 @media print {
+  main#conteudo { padding: 0 !important; max-width: none !important; }
+  .paper { print-color-adjust: exact; }
   .no-print { display: none !important; }
   body.printing-ticket * { visibility: hidden; }
   body.printing-ticket .print-ticket,

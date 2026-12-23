@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { ComoUsar } from "../ajuda-ui";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -147,6 +148,7 @@ export default function Config() {
         <SwitchRow on={f.accepting_orders} onChange={(v) => set({ accepting_orders: v })} title="Receber pedidos pelo celular" text="Desligado, o cliente só vê o cardápio e os pratos em 3D (bom para dias de casa cheia)." />
         <hr className="border-line" />
         <SwitchRow on={f.dine_in_enabled} onChange={(v) => set({ dine_in_enabled: v })} title="Pedidos na mesa" text="O cliente lê o QR da mesa, pede e pode chamar o atendente ou a conta." />
+        <Link href="/painel/cupons" className="flex min-h-11 items-center gap-2.5 rounded-xl bg-cream px-3.5 text-[14.5px] font-semibold"><Icon name="tag" size={17} /> <span className="flex-1">Cupons de desconto</span> <Icon name="right" size={16} /></Link>
         <SwitchRow on={f.delivery_enabled} onChange={(v) => set({ delivery_enabled: v })} title="Entrega (delivery)" text="Pelo link do cardápio: o cliente coloca o endereço (com busca pelo CEP) e escolhe como vai pagar." />
         {f.delivery_enabled && (
           <div className="space-y-4 rounded-2xl bg-cream p-4">

@@ -321,7 +321,7 @@ export default function DishViewer({
             <div className={`h-1.5 overflow-hidden rounded-full ${dark ? "bg-white/15" : "bg-black/10"}`}>
               <div className="h-full rounded-full transition-all" style={{ width: `${Math.max(8, progress)}%`, background: color }} />
             </div>
-            <p className={`mt-1 text-center text-[11px] ${dark ? "text-white/55" : "text-black/60"}`}>Carregando 3D...</p>
+            <p className={`mt-1 text-center fs-11 ${dark ? "text-white/55" : "text-black/60"}`}>Carregando 3D...</p>
           </div>
         )}
         {failed && (
@@ -330,19 +330,19 @@ export default function DishViewer({
           </div>
         )}
         {loaded && !touched && !dark && !hideHint && (
-          <span className="pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/90 px-3 py-1.5 text-[12px] font-semibold text-black/70">
+          <span className="pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/90 px-3 py-1.5 fs-12 font-semibold text-black/70">
             <Icon name="rotate" size={14} />
             Gire com o dedo
           </span>
         )}
       </div>
 
-      {dims && !hideDims && <p className="mt-2 text-center text-[13px] text-black/60">Tamanho real: {dims}</p>}
+      {dims && !hideDims && <p className="mt-2 text-center fs-13 text-black/60">Tamanho real: {dims}</p>}
 
       {showArButton && loaded && (
         <div className="mt-3">
           {arOk ? (
-            <button type="button" onClick={askAR} className="btn h-[52px] w-full text-[16px] text-white" style={{ background: "#172033" }}>
+            <button type="button" onClick={askAR} className="btn h-[52px] w-full fs-16 text-white" style={{ background: "#172033" }}>
               <Icon name="scan" size={20} stroke={2} />
               Ver na minha mesa, em tamanho real
             </button>
@@ -368,8 +368,8 @@ export default function DishViewer({
         <div className="fixed inset-0 z-[60] grid place-items-end bg-black/50 sm:place-items-center" onClick={() => setTips(false)}>
           <div onClick={(e) => e.stopPropagation()} className="animate-pop w-full max-w-md rounded-t-3xl bg-white p-6 sm:rounded-3xl">
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-ink text-white"><Icon name="scan" size={30} stroke={1.8} /></span>
-            <h3 className="mt-3 text-center text-[21px] font-extrabold">Como ver o prato na mesa</h3>
-            <ol className="mt-4 space-y-3 text-[14.5px]">
+            <h3 className="mt-3 text-center fs-21 font-extrabold">Como ver o prato na mesa</h3>
+            <ol className="mt-4 space-y-3 fs-14.5">
               {(launchIos
                 ? [
                     "Vai aparecer um cartão da Apple embaixo da tela. Toque em Abrir (não instala nada).",
@@ -391,7 +391,7 @@ export default function DishViewer({
                 <li key={i} className="flex gap-3"><b className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs text-white" style={{ background: color }}>{i + 1}</b>{t}</li>
               ))}
             </ol>
-            <button type="button" onClick={openAR} className="btn mt-5 h-[52px] w-full text-[16px] text-white" style={{ background: color }}>
+            <button type="button" onClick={openAR} className="btn mt-5 h-[52px] w-full fs-16 text-white" style={{ background: color }}>
               Abrir a câmera
             </button>
             <button type="button" onClick={() => setTips(false)} className="mt-2 w-full py-2 text-sm text-black/60">Agora não</button>

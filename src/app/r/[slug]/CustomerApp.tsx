@@ -9,10 +9,11 @@ import dynamic from "next/dynamic";
 import { api } from "@/lib/client";
 import Icon from "@/components/Icon";
 import { basePrice, hasRequired, picksKey, priceWith, promoActive, type Picks } from "@/lib/options";
+import { couponDiscount, type Coupon } from "@/lib/coupons";
 import { openState, readHours } from "@/lib/hours";
 import { addressProblem, deliveryQuote, EMPTY_ADDRESS, formatAddress, readAddress, zoneKey, type Address } from "@/lib/delivery";
 import { brl, PAYMENT_LABEL, type CartLine, type Category, type PublicItem as MenuItem, type PublicRestaurant } from "@/lib/format";
-import { CAT_ICON, Chip3D, CloseButton, useMenuTheme, leavingPage, Pill, save, Sheet, Stepper, store, TagPill, Thumb } from "./parts";
+import { CAT_ICON, Chip3D, CloseButton, useMenuTheme, leavingPage, Pill, useBigText, save, Sheet, Stepper, store, TagPill, Thumb } from "./parts";
 import type { IconName } from "@/components/Icon";
 import type { ChatEntry } from "./Waiter";
 import { allergenLabel, categoryKind, daypartAt, hourIn, suggest, tr, type Kind, type Lang } from "@/lib/sell";
@@ -63,7 +64,10 @@ function flyToBag(from: Element | null, color: string) {
   setTimeout(() => dot.remove(), 900);
 }
 
-export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: { slug: string; mesa: string; modo: string; prato?: string; initial: MenuData }) {
+export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = false, initial }: { slug: string; mesa: string; modo: string; prato?: string; equipe?: boolean; initial: MenuData }) {
+  // pedido lançado pela equipe: sacola e histórico separados por mesa, sem misturar com outro cliente
+  const K = equipe ? `${slug}:equipe:${mesa}` : slug;
+  const [big, setBig] = useBigText();
   const router = useRouter();
   const [data, setData] = useState<MenuData>(initial);
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -105,12 +109,12 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
 
   // estado salvo no aparelho + cardápio atualizado (preço e disponibilidade mudam durante o serviço)
   useEffect(() => {
-    const savedCart = store<CartLine[]>(`gia:${slug}:cart`, []).filter((l) => initial.items.some((i) => i.id === l.itemId));
+    const savedCart = store<CartLine[]>(`gia:${K}:cart`, []).filter((l) => initial.items.some((i) => i.id === l.itemId));
     setCart(savedCart);
     // veio do "Pedir de novo": abre a sacola já com os pratos
     if (savedCart.length && new URLSearchParams(window.location.search).get("sacola") === "1") setTimeout(() => setCartOpen(true), 300);
-    setChat(store<ChatEntry[]>(`gia:${slug}:chat`, []));
-    const lo = store<LastOrder | null>(`gia:${slug}:last`, null);
+    setChat(store<ChatEntry[]>(`gia:${K}:chat`, []));
+    const lo = store<LastOrder | null>(`gia:${K}:last`, null);
     if (lo && Date.now() - lo.at < 3 * 3600_000) setLastOrder(lo);
     let sid = store<string>("gia:sid", "");
     if (!sid) {
@@ -124,9 +128,9 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
     const device = (navigator.language || "pt").slice(0, 2);
     const pick = [saved, device].find((l) => l === "pt" || ((l === "en" || l === "es") && langs.includes(l)));
     if (pick) setLangState(pick as Lang);
-    setRoundOff(store<string>(`gia:${slug}:round`, "") === lo?.id);
-    setFavs(store<string[]>(`gia:${slug}:fav`, []));
-    setHist(store<Record<string, number>>(`gia:${slug}:hist`, {}));
+    setRoundOff(store<string>(`gia:${K}:round`, "") === lo?.id);
+    setFavs(store<string[]>(`gia:${K}:fav`, []));
+    setHist(store<Record<string, number>>(`gia:${K}:hist`, {}));
     const tel = store<{ phone?: string }>("gia:customer", {}).phone ?? "";
     if (r.loyalty?.on && tel.replace(/\D/g, "").length >= 10)
       api<{ stamps: number; goal: number; ready: boolean }>(`/api/r/${slug}/fidelidade?tel=${encodeURIComponent(tel)}`).then(setCard).catch(() => {});
@@ -155,10 +159,10 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
   }, [prato, initial]);
 
   useEffect(() => {
-    if (loaded.current) save(`gia:${slug}:cart`, cart);
+    if (loaded.current) save(`gia:${K}:cart`, cart);
   }, [cart, slug]);
   useEffect(() => {
-    if (loaded.current) save(`gia:${slug}:chat`, chat.slice(-30));
+    if (loaded.current) save(`gia:${K}:chat`, chat.slice(-30));
   }, [chat, slug]);
 
   const { restaurant: r, categories, items } = data;
@@ -226,7 +230,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
   function toggleFav(id: string) {
     setFavs((f) => {
       const next = f.includes(id) ? f.filter((x) => x !== id) : [id, ...f].slice(0, 40);
-      save(`gia:${slug}:fav`, next);
+      save(`gia:${K}:fav`, next);
       if (!f.includes(id)) flash(t("favSaved"));
       return next;
     });
@@ -332,9 +336,15 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
 
   return (
     <main className="mx-auto min-h-dvh max-w-2xl bg-white pb-32 sm:my-0" style={{ ["--color-brand" as any]: color, ["--accent-light" as any]: color, ["--accent-dark" as any]: readableOnDark(color) }}>
+      {equipe && (
+        <p className="flex items-center justify-between gap-3 bg-[#172033] px-4 py-2.5 fs-14 font-semibold text-white">
+          <span>Pedido lançado pela equipe · Mesa {mesa}</span>
+          <a href="/painel" className="shrink-0 underline underline-offset-2">Voltar ao painel</a>
+        </p>
+      )}
       <header className="relative">
         {/* capa: a foto da loja; sem foto, um mosaico com os pratos da casa */}
-        <div className="relative h-[210px] overflow-hidden bg-ink">
+        <div className="relative h-[168px] overflow-hidden bg-ink">
           {r.cover_url ? (
             <img src={r.cover_url} alt="" className="h-full w-full object-cover" />
           ) : (
@@ -345,8 +355,11 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
             </div>
           )}
           <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/35 via-black/5 to-black/45" />
+          <button type="button" aria-pressed={big} onClick={() => setBig(!big)} className={`absolute left-4 top-4 inline-flex h-9 items-center gap-1.5 rounded-full px-3 fs-13 font-bold ring-1 ring-white/20 backdrop-blur transition-colors ${big ? "bg-white text-ink" : "bg-black/45 text-white"}`}>
+            <span aria-hidden className="fs-16 leading-none">A+</span> {t("bigText")}
+          </button>
           {langs.length > 0 && (
-            <div className="absolute right-4 top-4 flex rounded-full bg-black/35 p-0.5 text-[12px] font-bold text-white ring-1 ring-white/20 backdrop-blur" role="group" aria-label={t("language")}>
+            <div className="absolute right-4 top-4 flex rounded-full bg-black/35 p-0.5 fs-12 font-bold text-white ring-1 ring-white/20 backdrop-blur" role="group" aria-label={t("language")}>
               {LANGS.filter((l) => l.id === "pt" || langs.includes(l.id)).map((l) => (
                 <button key={l.id} aria-pressed={lang === l.id} onClick={() => setLang(l.id)} className={`rounded-full px-2.5 py-1 transition-colors ${lang === l.id ? "bg-white text-ink" : "text-white/85"}`}>{l.label}</button>
               ))}
@@ -360,14 +373,14 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
             {r.logo_url ? (
               <img src={r.logo_url} alt={`Logo ${r.name}`} className="-mt-10 h-[72px] w-[72px] shrink-0 rounded-[20px] bg-white object-cover shadow-md ring-4 ring-white" />
             ) : (
-              <span className="-mt-10 grid h-[72px] w-[72px] shrink-0 place-items-center rounded-[20px] font-display text-[30px] font-extrabold text-white shadow-md ring-4 ring-white" style={{ background: color }} aria-hidden>
+              <span className="-mt-10 grid h-[72px] w-[72px] shrink-0 place-items-center rounded-[20px] font-display fs-30 font-extrabold text-white shadow-md ring-4 ring-white" style={{ background: color }} aria-hidden>
                 {r.name.trim().charAt(0).toUpperCase()}
               </span>
             )}
             <div className="min-w-0 flex-1">
-              <h1 className="font-display text-[26px] font-extrabold leading-[1.05]">{r.name}</h1>
+              <h1 className="font-display fs-26 font-extrabold leading-[1.05]">{r.name}</h1>
               {r.address && (
-                <p className="mt-1 flex items-start gap-1 text-[13.5px] text-black/60">
+                <p className="mt-1 flex items-start gap-1 fs-13.5 text-black/60">
                   <Icon name="pin" size={15} className="mt-0.5 shrink-0" />
                   <span className="line-clamp-2">{r.address}</span>
                 </p>
@@ -376,23 +389,23 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {hoursNow.label && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.05] px-2.5 py-1 text-[12.5px] font-semibold text-black/75">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.05] px-2.5 py-1 fs-12.5 font-semibold text-black/75">
                 <span className={`h-2 w-2 rounded-full ${hoursNow.open ? "bg-emerald-500" : "bg-red-500"}`} aria-hidden />
                 {hoursNow.label}
               </span>
             )}
             {items.some((i) => i.model) && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.05] px-2.5 py-1 text-[12.5px] font-semibold text-black/75">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.05] px-2.5 py-1 fs-12.5 font-semibold text-black/75">
                 <Icon name="cube" size={13} stroke={2} /> {t("has3d")}
               </span>
             )}
           </div>
           {fromQr ? (
-            <p className="mt-3 flex items-center gap-2 rounded-2xl px-3.5 py-2.5 text-[15px] font-bold text-white" style={{ background: "#172033" }}>
+            <p className="mt-3 flex items-center gap-2 rounded-2xl px-3.5 py-2.5 fs-15 font-bold text-white" style={{ background: "#172033" }}>
               <Icon name="table" size={18} /> {t("youAtTable", { n: table })}
             </p>
           ) : (r.dine_in_enabled || r.delivery_enabled || r.pickup_enabled) && (
-            <div className="mt-3 flex rounded-2xl bg-black/[0.05] p-1 text-[13.5px] font-semibold" role="tablist" aria-label={t("howOrder")}>
+            <div className="mt-3 flex rounded-2xl bg-black/[0.05] p-1 fs-13.5 font-semibold" role="tablist" aria-label={t("howOrder")}>
               {r.dine_in_enabled && (
                 <button role="tab" aria-selected={channel === "mesa"} onClick={() => setChannel("mesa")} className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 transition-colors duration-200 ${channel === "mesa" ? "bg-white text-ink shadow-sm" : "text-black/60"}`}>
                   <Icon name="table" size={16} />
@@ -411,7 +424,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
 
         <div className="space-y-3 px-4 pt-3">
           {paused && (
-            <p className="flex gap-2 rounded-2xl bg-amber-50 p-3.5 text-[14px] text-amber-950 ring-1 ring-amber-200/60">
+            <p className="flex gap-2 rounded-2xl bg-amber-50 p-3.5 fs-14 text-amber-950 ring-1 ring-amber-200/60">
               <Icon name="pause" size={18} className="mt-0.5" />
               {closed ? t("closedNow", { when: hoursNow.label.replace(/^Fechado agora · /, "") }) : t("paused")}
             </p>
@@ -420,7 +433,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
           {lastOrder && (
             <a href={`/r/${slug}/pedido/${lastOrder.id}`} className="flex items-center gap-3 rounded-2xl bg-white p-3.5 ring-1 ring-black/[0.08] transition-colors hover:bg-black/[0.02]">
               <span className="grid h-10 w-10 place-items-center rounded-full text-white" style={{ background: color }}><Icon name="receipt" size={20} /></span>
-              <span className="flex-1 text-[14.5px]">
+              <span className="flex-1 fs-14.5">
                 <b className="block">{t("orderSent", { n: lastOrder.number })}</b>
                 <span className="text-black/60">{t("trackOrder")}</span>
               </span>
@@ -430,8 +443,8 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
 
           {loyalty && (
             <div className="rounded-2xl p-3.5 ring-1 ring-black/[0.06]" style={{ background: `color-mix(in srgb, ${color} 8%, var(--surface, white))` }}>
-              <p className="flex items-center gap-2 text-[14.5px] font-bold"><span style={{ color: "var(--accent-ink)" }}><Icon name="gift" size={18} /></span> {card?.ready ? t("loyaltyReady") : t("loyaltyTitle")}</p>
-              <p className="mt-0.5 text-[13.5px] text-black/65">
+              <p className="flex items-center gap-2 fs-14.5 font-bold"><span style={{ color: "var(--accent-ink)" }}><Icon name="gift" size={18} /></span> {card?.ready ? t("loyaltyReady") : t("loyaltyTitle")}</p>
+              <p className="mt-0.5 fs-13.5 text-black/65">
                 {card?.ready
                   ? t("loyaltyReadySub", { r: loyalty.reward })
                   : card
@@ -446,30 +459,14 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
             <button onClick={() => setChatOpen(true)} className="flex w-full items-center gap-3 rounded-2xl bg-ink p-4 text-left text-white transition active:scale-[0.99]">
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white" style={{ background: color }}><Icon name="chat" size={22} /></span>
               <span className="flex-1">
-                <span className="block font-display text-[17px] font-bold">{t("askWaiter", { name: r.ai_name })}</span>
-                <span className="block text-[13.5px] text-white/70">{t("askWaiterSub")}</span>
+                <span className="block font-display fs-17 font-bold">{t("askWaiter", { name: r.ai_name })}</span>
+                <span className="block fs-13.5 text-white/70">{t("askWaiterSub")}</span>
               </span>
               <Icon name="right" size={18} />
             </button>
           )}
         </div>
 
-        {/* atalhos: o que a pessoa procura (ofertas, combos, bebidas...) */}
-        {tabs.length > 2 && (
-          <div className="pt-5" aria-label={t("explore")}>
-            <h2 className="px-5 text-[15px] font-bold text-black/70">{t("explore")}</h2>
-            <div className="no-scrollbar mt-2.5 flex gap-2.5 overflow-x-auto px-5 pb-1">
-              {tabs.filter((x) => x.id !== "sempre" && x.id !== "agora").map((x) => (
-                <button key={x.id} type="button" onClick={() => goTo(x.id)} className="group flex w-[76px] shrink-0 flex-col items-center gap-1.5 text-center">
-                  <span className="grid h-[60px] w-[60px] place-items-center rounded-[20px] transition-transform group-active:scale-95" style={{ background: x.id === "ofertas" ? color : `color-mix(in srgb, ${color} 10%, var(--surface-2, #f4f3ef))`, color: x.id === "ofertas" ? "white" : `color-mix(in srgb, var(--accent-ink) 85%, var(--ink-mix, #172033))` }}>
-                    <Icon name={x.icon as IconName} size={26} stroke={1.7} />
-                  </span>
-                  <span className="line-clamp-2 text-[12.5px] font-semibold leading-tight">{x.name}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
       </header>
 
       {/* Busca + categorias */}
@@ -481,7 +478,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
               <span className="sr-only">{t("search")}</span>
               <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("searchPh")} className="h-full flex-1 bg-transparent text-base outline-none" enterKeyHint="search" />
             </label>
-            <button onClick={() => { setSearching(false); setQuery(""); }} className="px-1 text-[14.5px] font-semibold">{t("cancel")}</button>
+            <button onClick={() => { setSearching(false); setQuery(""); }} className="px-1 fs-14.5 font-semibold">{t("cancel")}</button>
           </div>
         ) : (
           <div className="flex items-center">
@@ -490,12 +487,12 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
             </button>
             <div ref={tabsRef} className="no-scrollbar flex flex-1 gap-1.5 overflow-x-auto py-3 pl-1 pr-5">
               {diet && (
-                <button onClick={() => setDiet("")} aria-label={t("clearFilter", { f: dietLabel })} className="flex shrink-0 items-center gap-1 rounded-full px-3 py-2 text-[14px] font-semibold text-white" style={{ background: color }}>
+                <button onClick={() => setDiet("")} aria-label={t("clearFilter", { f: dietLabel })} className="flex shrink-0 items-center gap-1 rounded-full px-3 py-2 fs-14 font-semibold text-white" style={{ background: color }}>
                   {dietLabel} <Icon name="close" size={14} stroke={2.4} />
                 </button>
               )}
               {tabs.map((t) => (
-                <button key={t.id} data-tab={t.id} onClick={() => goTo(t.id)} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full py-2 pl-3 pr-3.5 text-[14px] font-semibold transition-colors duration-200 ${activeCat === t.id ? "bg-ink text-white" : "bg-[#efefeb] text-black/70 hover:bg-[#e6e6e1]"}`}>
+                <button key={t.id} data-tab={t.id} onClick={() => goTo(t.id)} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full py-2 pl-3 pr-3.5 fs-14 font-semibold transition-colors duration-200 ${activeCat === t.id ? "bg-ink text-white" : "bg-[#efefeb] text-black/70 hover:bg-[#e6e6e1]"}`}>
                   <Icon name={t.icon as IconName} size={16} stroke={1.9} />
                   {t.name}
                 </button>
@@ -508,14 +505,14 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
       {items.length === 0 && <p className="px-5 py-16 text-center text-black/55">{t("empty")}</p>}
 
       {dietOpts.length > 0 && !results && (
-        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-5 pt-4" role="group" aria-label={t("onlyShow")}>
-          <span className="shrink-0 text-[13px] font-semibold text-black/60">{t("onlyShow")}</span>
+        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-5 pb-1 pt-4" role="group" aria-label={t("onlyShow")}>
+          <span className="shrink-0 fs-13 font-semibold text-black/60">{t("onlyShow")}</span>
           {dietOpts.map((d) => (
             <button
               key={d.id}
               aria-pressed={diet === d.id}
               onClick={() => { setDiet(diet === d.id ? "" : d.id); window.scrollTo({ top: Math.min(window.scrollY, tabsTop()), behavior: "smooth" }); }}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-[13.5px] font-semibold ring-1 transition-colors duration-200 ${diet === d.id ? "text-white ring-transparent" : "bg-white text-black/70 ring-black/10"}`}
+              className={`shrink-0 rounded-full px-3 py-1.5 fs-13.5 font-semibold ring-1 transition-colors duration-200 ${diet === d.id ? "text-white ring-transparent" : "bg-white text-black/70 ring-black/10"}`}
               style={diet === d.id ? { background: color } : undefined}
             >
               {d.label}
@@ -528,8 +525,8 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
       {round && !results && (
         <section className="animate-enter mx-5 mt-5 rounded-3xl p-4 ring-1 ring-black/[0.07]" style={{ background: `${color}12` }} aria-label={round.kind === "sobremesa" ? t("secondRound") : t("secondRoundDrink")}>
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-[17px] font-bold">{round.kind === "sobremesa" ? t("secondRound") : t("secondRoundDrink")}</h2>
-            <button onClick={() => { setRoundOff(true); save(`gia:${slug}:round`, lastOrder?.id ?? ""); }} className="shrink-0 text-[13px] font-semibold text-black/60">{t("dismiss")}</button>
+            <h2 className="fs-17 font-bold">{round.kind === "sobremesa" ? t("secondRound") : t("secondRoundDrink")}</h2>
+            <button onClick={() => { setRoundOff(true); save(`gia:${K}:round`, lastOrder?.id ?? ""); }} className="shrink-0 fs-13 font-semibold text-black/60">{t("dismiss")}</button>
           </div>
           <div className="mt-3 space-y-2">
             {round.list.map((i) => (
@@ -541,7 +538,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
 
       {results ? (
         <section className="px-5 pt-5">
-          <p className="mb-1 text-[13.5px] text-black/55">
+          <p className="mb-1 fs-13.5 text-black/55">
             {results.length === 0 ? t("noResults", { q: query.trim() }) : t("results", { n: results.length })}
           </p>
           <div className="divide-y divide-line">
@@ -562,14 +559,14 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
                     <button key={i.id} onClick={() => setDetail(i)} className="group w-[44%] max-w-[200px] shrink-0 snap-start text-left transition active:scale-[0.98]">
                       <span className="relative block overflow-hidden rounded-[20px]">
                         <Thumb item={i} icon={catIcon.get(i.category_id ?? "")} className="aspect-square w-full transition-transform duration-500 group-hover:scale-[1.04]" />
-                        {off > 0 && <span className="tnum absolute left-2 top-2 rounded-full bg-[#b3261e] px-2 py-1 text-[12.5px] font-extrabold text-white shadow-sm">-{off}%</span>}
+                        {off > 0 && <span className="tnum absolute left-2 top-2 rounded-full bg-[#b3261e] px-2 py-1 fs-12.5 font-extrabold text-white shadow-sm">-{off}%</span>}
                         {i.model && <Chip3D label={t("in3d")} className="absolute bottom-2 right-2" />}
                       </span>
-                      <span className="mt-2 line-clamp-2 block text-[14.5px] font-bold leading-tight">{name(i)}</span>
-                      {i.caption && <span className="mt-0.5 line-clamp-2 block text-[12.5px] text-black/60">{i.caption}</span>}
+                      <span className="mt-2 line-clamp-2 block fs-14.5 font-bold leading-tight">{name(i)}</span>
+                      {i.caption && <span className="mt-0.5 line-clamp-2 block fs-12.5 text-black/60">{i.caption}</span>}
                       <span className="mt-0.5 flex items-baseline gap-1.5">
-                        <span className="tnum text-[15px] font-bold" style={{ color: "var(--accent-ink)" }}>{brl(basePrice(i))}</span>
-                        <span className="tnum text-[12.5px] text-black/55 line-through">{brl(i.price_cents)}</span>
+                        <span className="tnum fs-15 font-bold" style={{ color: "var(--accent-ink)" }}>{brl(basePrice(i))}</span>
+                        <span className="tnum fs-12.5 text-black/55 line-through">{brl(i.price_cents)}</span>
                       </span>
                     </button>
                   );
@@ -580,8 +577,8 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
 
           {usuals.length > 0 && (
             <section id="sempre" data-cat="sempre" className="scroll-mt-20 pt-6">
-              <h2 className="px-5 text-[21px] font-extrabold">{t("again")}</h2>
-              <p className="px-5 text-[13.5px] text-black/55">{t("againSub")}</p>
+              <h2 className="px-5 fs-21 font-extrabold">{t("again")}</h2>
+              <p className="px-5 fs-13.5 text-black/55">{t("againSub")}</p>
               <div className="no-scrollbar mt-3 flex snap-x scroll-px-5 items-start gap-3 overflow-x-auto px-5 pb-1">
                 {usuals.map((i) => (
                   <div key={i.id} className="w-[38%] max-w-[170px] shrink-0 snap-start">
@@ -598,14 +595,14 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
                           className={`absolute bottom-[-6px] right-[-6px] grid h-9 min-w-9 place-items-center rounded-full px-2 text-white shadow-md ring-2 ring-white transition-transform active:scale-90 ${qtyOf(i.id) ? "animate-bump" : ""}`}
                           style={{ background: qtyOf(i.id) ? "#172033" : color }}
                         >
-                          {qtyOf(i.id) ? <span className="tnum text-[13.5px] font-bold">{qtyOf(i.id)}</span> : <Icon name="plus" size={17} stroke={2.4} />}
+                          {qtyOf(i.id) ? <span className="tnum fs-13.5 font-bold">{qtyOf(i.id)}</span> : <Icon name="plus" size={17} stroke={2.4} />}
                         </button>
                       )}
                     </div>
                     <button onClick={() => setDetail(i)} className="block w-full text-left">
-                      <span className="mt-2 line-clamp-2 block pr-1 text-[14.5px] font-bold leading-tight">{name(i)}</span>
-                      <span className="tnum mt-0.5 block text-[14px] font-semibold" style={{ color: "var(--accent-ink)" }}>{brl(basePrice(i))}</span>
-                      {hist[i.id] > 0 && <span className="block text-[12.5px] text-black/60">{t("orderedTimes", { n: hist[i.id] })}</span>}
+                      <span className="mt-2 line-clamp-2 block pr-1 fs-14.5 font-bold leading-tight">{name(i)}</span>
+                      <span className="tnum mt-0.5 block fs-14 font-semibold" style={{ color: "var(--accent-ink)" }}>{brl(basePrice(i))}</span>
+                      {hist[i.id] > 0 && <span className="block fs-12.5 text-black/60">{t("orderedTimes", { n: hist[i.id] })}</span>}
                     </button>
                   </div>
                 ))}
@@ -615,7 +612,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
 
           {forNow.length > 0 && (
             <section id="agora" data-cat="agora" className="scroll-mt-20 pt-6">
-              <h2 className="px-5 text-[21px] font-extrabold">{t(`now_${daypart}` as "now_almoco")}</h2>
+              <h2 className="px-5 fs-21 font-extrabold">{t(`now_${daypart}` as "now_almoco")}</h2>
               <div className="no-scrollbar mt-3 flex snap-x scroll-px-5 items-start gap-3 overflow-x-auto px-5 pb-1">
                 {forNow.map((i) => (
                   <button key={i.id} onClick={() => setDetail(i)} className="group w-[38%] max-w-[170px] shrink-0 snap-start text-left transition active:scale-[0.98]">
@@ -623,8 +620,8 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
                       <Thumb item={i} icon={catIcon.get(i.category_id ?? "")} className="aspect-square w-full transition-transform duration-500 group-hover:scale-[1.04]" />
                       {i.model && <Chip3D label={t("in3d")} className="absolute left-2 top-2" />}
                     </span>
-                    <span className="mt-2 line-clamp-2 block text-[14.5px] font-bold leading-tight">{name(i)}</span>
-                    <span className="tnum mt-0.5 block text-[14px] font-semibold" style={{ color: "var(--accent-ink)" }}>{brl(basePrice(i))}</span>
+                    <span className="mt-2 line-clamp-2 block fs-14.5 font-bold leading-tight">{name(i)}</span>
+                    <span className="tnum mt-0.5 block fs-14 font-semibold" style={{ color: "var(--accent-ink)" }}>{brl(basePrice(i))}</span>
                   </button>
                 ))}
               </div>
@@ -633,16 +630,16 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
 
           {featured.length > 0 && (
             <section id="destaques" data-cat="destaques" className="scroll-mt-20 pt-6">
-              <h2 className="px-5 text-[21px] font-extrabold">{t("featured")}</h2>
+              <h2 className="px-5 fs-21 font-extrabold">{t("featured")}</h2>
               <div className="no-scrollbar mt-3 flex snap-x scroll-px-5 items-start gap-3 overflow-x-auto px-5 pb-1">
                 {featured.map((i) => (
                   <button key={i.id} onClick={() => setDetail(i)} className="group relative w-[46%] max-w-[210px] shrink-0 snap-start overflow-hidden rounded-[22px] text-left shadow-[0_14px_30px_-20px_rgba(29,26,22,0.6)] transition active:scale-[0.98]">
                     <Thumb item={i} icon={catIcon.get(i.category_id ?? "")} className="aspect-[4/5] w-full transition-transform duration-500 group-hover:scale-[1.04]" />
                     {i.model && <Chip3D label={t("in3d")} className="absolute left-2.5 top-2.5" />}
                     <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/45 to-transparent p-3 pt-10 text-white">
-                      <span className="line-clamp-2 font-display text-[16px] font-bold leading-tight">{name(i)}</span>
-                      {i.caption && <span className="mt-0.5 line-clamp-2 block text-[12.5px] text-white/80">{i.caption}</span>}
-                      <span className="tnum mt-0.5 block text-[14px] font-semibold">{brl(basePrice(i))}</span>
+                      <span className="line-clamp-2 font-display fs-16 font-bold leading-tight">{name(i)}</span>
+                      {i.caption && <span className="mt-0.5 line-clamp-2 block fs-12.5 text-white/80">{i.caption}</span>}
+                      <span className="tnum mt-0.5 block fs-14 font-semibold">{brl(basePrice(i))}</span>
                     </span>
                   </button>
                 ))}
@@ -663,7 +660,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
         </>
       )}
 
-      <p className="px-5 pb-2 pt-12 text-center text-[12px] text-black/60">
+      <p className="px-5 pb-2 pt-12 text-center fs-12 text-black/60">
         {t("by")} <a href="/" className="font-semibold underline">Visatto</a> · <a href="/privacidade" className="underline-offset-2 hover:underline">{t("privacy")}</a>
       </p>
 
@@ -685,7 +682,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
               key={count}
               data-bag
               onClick={() => setCartOpen(true)}
-              className="animate-bump flex h-14 flex-1 items-center justify-between rounded-2xl px-5 text-[15.5px] font-bold text-white shadow-lg shadow-black/10 transition active:scale-[0.99]"
+              className="animate-bump flex h-14 flex-1 items-center justify-between rounded-2xl px-5 fs-15.5 font-bold text-white shadow-lg shadow-black/10 transition active:scale-[0.99]"
               style={{ background: color }}
             >
               <span className="flex items-center gap-2.5">
@@ -699,7 +696,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
       </div>
 
       {toast && (
-        <div role="status" className="animate-pop fixed inset-x-0 top-4 z-50 mx-auto flex w-fit max-w-[88%] items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-[14px] font-semibold text-white shadow-lg">
+        <div role="status" className="animate-pop fixed inset-x-0 top-4 z-50 mx-auto flex w-fit max-w-[88%] items-center gap-2 rounded-full bg-ink px-4 py-2.5 fs-14 font-semibold text-white shadow-lg">
           <Icon name="check" size={16} stroke={2.4} />
           <span className="truncate">{toast}</span>
         </div>
@@ -822,11 +819,12 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", initial }: {
           onDone={(id, number) => {
             leavingPage();
             setCart([]);
-            save(`gia:${slug}:cart`, []);
-            save(`gia:${slug}:last`, { id, number, at: Date.now(), channel, itemIds: lines.map((l) => l.itemId) });
+            save(`gia:${K}:cart`, []);
+            save(`gia:${K}:last`, { id, number, at: Date.now(), channel, itemIds: lines.map((l) => l.itemId) });
             const h = { ...hist };
             for (const l of lines) h[l.itemId] = (h[l.itemId] ?? 0) + 1;
-            save(`gia:${slug}:hist`, h);
+            save(`gia:${K}:hist`, h);
+            if (equipe) return router.push("/painel");
             router.push(`/r/${slug}/pedido/${id}`);
           }}
         />
@@ -844,9 +842,9 @@ function Row({ item: i, lang, t, sub, color, qty, paused, onOpen, onOpenSub, onA
       <div className={`relative flex gap-3.5 ${i.available ? "" : "opacity-55"}`}>
         <button onClick={onOpen} className={`flex min-w-0 flex-1 gap-3.5 text-left ${noPhoto ? "pr-12" : ""}`}>
           <span className="min-w-0 flex-1">
-            <span className="block font-display text-[17px] font-bold leading-snug">{name}</span>
-            {i.caption && <span className="mt-0.5 line-clamp-3 block text-[13.5px] font-semibold leading-snug" style={{ color: `color-mix(in srgb, var(--accent-ink) 85%, var(--ink-mix, #172033))` }}>{i.caption}</span>}
-            {description && <span className="mt-1 line-clamp-2 block text-[14px] leading-snug text-black/60">{description}</span>}
+            <span className="block font-display fs-17 font-bold leading-snug">{name}</span>
+            {i.caption && <span className="mt-0.5 line-clamp-3 block fs-13.5 font-semibold leading-snug" style={{ color: `color-mix(in srgb, var(--accent-ink) 85%, var(--ink-mix, #172033))` }}>{i.caption}</span>}
+            {description && <span className="mt-1 line-clamp-2 block fs-14 leading-snug text-black/60">{description}</span>}
             <span className="mt-2 flex flex-wrap items-center gap-1.5">
               <PriceTag item={i} color={color} t={t} />
               {!i.available && <Pill tone="warn">{t("soldOut")}</Pill>}
@@ -871,12 +869,12 @@ function Row({ item: i, lang, t, sub, color, qty, paused, onOpen, onOpenSub, onA
             className={`absolute bottom-[-6px] right-[-6px] grid h-10 min-w-10 place-items-center rounded-full px-2 text-white shadow-md ring-2 ring-white transition-transform active:scale-90 ${qty ? "animate-bump" : ""}`}
             style={{ background: qty ? "#172033" : color }}
           >
-            {qty ? <span className="tnum text-[14px] font-bold">{qty}</span> : <Icon name="plus" size={18} stroke={2.4} />}
+            {qty ? <span className="tnum fs-14 font-bold">{qty}</span> : <Icon name="plus" size={18} stroke={2.4} />}
           </button>
         )}
       </div>
       {!i.available && sub?.available && (
-        <button onClick={() => onOpenSub(sub)} className="mt-2 inline-flex items-center gap-1 rounded-full bg-black/[0.05] px-3 py-1.5 text-[13px] font-semibold">
+        <button onClick={() => onOpenSub(sub)} className="mt-2 inline-flex items-center gap-1 rounded-full bg-black/[0.05] px-3 py-1.5 fs-13 font-semibold">
           {t("tryInstead", { name: tr(sub, lang).name })} <Icon name="right" size={14} />
         </button>
       )}
@@ -891,8 +889,8 @@ function SuggestRow({ item, name, color, t, onOpen, onAdd }: { item: MenuItem; n
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <Thumb item={item} className="h-12 w-12 shrink-0 rounded-xl" />
         <span className="min-w-0">
-          <span className="block truncate text-[14.5px] font-semibold">{name}</span>
-          <span className="tnum text-[13.5px] text-black/60">{brl(basePrice(item))}</span>
+          <span className="block truncate fs-14.5 font-semibold">{name}</span>
+          <span className="tnum fs-13.5 text-black/60">{brl(basePrice(item))}</span>
         </span>
       </button>
       <button type="button" onClick={(e) => onAdd(e.currentTarget)} aria-label={t("addAria", { name })} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white transition-transform active:scale-90" style={{ background: color }}>
@@ -1009,7 +1007,7 @@ function ItemSheet({
             <Icon name="share" size={19} />
           </button>
           {item.model && item.image && (
-            <div className="absolute left-5 top-5 z-10 flex rounded-full bg-white p-0.5 text-[13px] font-semibold ring-1 ring-black/10">
+            <div className="absolute left-5 top-5 z-10 flex rounded-full bg-white p-0.5 fs-13 font-semibold ring-1 ring-black/10">
               <button onClick={() => setView("3d")} className={`rounded-full px-3 py-1.5 transition-colors ${view === "3d" ? "bg-ink text-white" : ""}`}>3D</button>
               <button onClick={() => setView("foto")} className={`rounded-full px-3 py-1.5 transition-colors ${view === "foto" ? "bg-ink text-white" : ""}`}>{t("photo")}</button>
             </div>
@@ -1018,10 +1016,10 @@ function ItemSheet({
         <div className="space-y-5 p-5">
           <div>
             <div className="flex items-start justify-between gap-4">
-              <h3 className="text-[24px] font-extrabold leading-tight">{name}</h3>
+              <h3 className="fs-24 font-extrabold leading-tight">{name}</h3>
               <div className="shrink-0 pt-1 text-right">
-                <p className="tnum font-display text-[20px] font-bold" style={{ color: "var(--accent-ink)" }}>{brl(basePrice(item))}</p>
-                {basePrice(item) < item.price_cents && <p className="tnum text-[13px] text-black/60 line-through">{brl(item.price_cents)}</p>}
+                <p className="tnum font-display fs-20 font-bold" style={{ color: "var(--accent-ink)" }}>{brl(basePrice(item))}</p>
+                {basePrice(item) < item.price_cents && <p className="tnum fs-13 text-black/60 line-through">{brl(item.price_cents)}</p>}
               </div>
             </div>
             {(promoActive(item.promo ?? null, item.price_cents) || item.popular) && (
@@ -1030,15 +1028,15 @@ function ItemSheet({
                 {item.popular && <PopularPill t={t} />}
               </div>
             )}
-            {item.caption && <p className="mt-1 text-[15px] font-semibold" style={{ color: `color-mix(in srgb, var(--accent-ink) 85%, var(--ink-mix, #172033))` }}>{item.caption}</p>}
-            {description && <p className="mt-2 text-[15.5px] leading-relaxed text-black/70">{description}</p>}
+            {item.caption && <p className="mt-1 fs-15 font-semibold" style={{ color: `color-mix(in srgb, var(--accent-ink) 85%, var(--ink-mix, #172033))` }}>{item.caption}</p>}
+            {description && <p className="mt-2 fs-15.5 leading-relaxed text-black/70">{description}</p>}
             <div className="mt-3 flex flex-wrap gap-1.5">
               <Pill>{t("servesLong", { n: item.serves, p: item.serves === 1 ? t("person") : t("people") })}</Pill>
               {item.tags.map((tag) => <TagPill key={tag} tag={tag} />)}
             </div>
           </div>
 
-          <div className="rounded-2xl bg-[#efefeb] p-3.5 text-[14px]">
+          <div className="rounded-2xl bg-[#efefeb] p-3.5 fs-14">
             <p className="flex items-center gap-1.5 font-semibold"><Icon name="info" size={16} /> {t("allergens")}</p>
             <p className="mt-1 text-black/70">
               {!item.allergens_known
@@ -1064,12 +1062,12 @@ function ItemSheet({
               <fieldset key={g.id} id={`grp-${g.id}`} className={`rounded-2xl p-3.5 ring-1 transition-colors ${bad ? "bg-red-50 ring-red-300" : "ring-black/10"}`}>
                 <legend className="sr-only">{g.name}</legend>
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <p className="text-[16px] font-bold">{g.name}</p>
-                  <span className={`rounded-full px-2.5 py-1 text-[12px] font-bold ${g.min > 0 ? (chosen.length >= g.min ? "bg-emerald-100 text-emerald-800" : "bg-ink text-white") : "bg-black/[0.06] text-black/60"}`}>
+                  <p className="fs-16 font-bold">{g.name}</p>
+                  <span className={`rounded-full px-2.5 py-1 fs-12 font-bold ${g.min > 0 ? (chosen.length >= g.min ? "bg-emerald-100 text-emerald-800" : "bg-ink text-white") : "bg-black/[0.06] text-black/60"}`}>
                     {g.min > 0 ? (chosen.length >= g.min ? "✓" : t("required")) : t("optional")}
                   </span>
                 </div>
-                <p className="-mt-1 mb-2 text-[13px] text-black/55">{g.max === 1 ? t("chooseOne") : g.min > 1 ? t("chooseAtLeast", { n: g.min }) : t("chooseUpTo", { n: g.max })}</p>
+                <p className="-mt-1 mb-2 fs-13 text-black/55">{g.max === 1 ? t("chooseOne") : g.min > 1 ? t("chooseAtLeast", { n: g.min }) : t("chooseUpTo", { n: g.max })}</p>
                 <div className="space-y-1.5">
                   {g.choices.map((c) => {
                     const on = chosen.includes(c.id);
@@ -1082,14 +1080,14 @@ function ItemSheet({
                         aria-checked={on}
                         disabled={full}
                         onClick={() => toggle(g.id, c.id, g.max)}
-                        className={`flex min-h-[48px] w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[15px] transition-colors disabled:opacity-40 ${on ? "bg-white" : "bg-white ring-1 ring-black/10 hover:ring-black/20"}`}
+                        className={`flex min-h-[48px] w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left fs-15 transition-colors disabled:opacity-40 ${on ? "bg-white" : "bg-white ring-1 ring-black/10 hover:ring-black/20"}`}
                         style={on ? { boxShadow: `inset 0 0 0 2px ${color}` } : undefined}
                       >
                         <span className={`grid h-[22px] w-[22px] shrink-0 place-items-center border-2 ${g.max === 1 ? "rounded-full" : "rounded-md"} ${on ? "" : "border-black/30 bg-white"}`} style={on ? { background: color, borderColor: color } : undefined}>
                           {on && <Icon name="check" size={13} stroke={3} className="text-white" />}
                         </span>
                         <span className="flex-1 font-medium">{c.name}</span>
-                        {c.price_cents > 0 && <span className="tnum text-[14px] text-black/60">+ {brl(c.price_cents)}</span>}
+                        {c.price_cents > 0 && <span className="tnum fs-14 text-black/60">+ {brl(c.price_cents)}</span>}
                       </button>
                     );
                   })}
@@ -1107,11 +1105,11 @@ function ItemSheet({
 
           {item.available && !paused && pairsList.length > 0 && (
             <div>
-              <p className="mb-2 text-[15px] font-bold">{t("goesWith")}</p>
+              <p className="mb-2 fs-15 font-bold">{t("goesWith")}</p>
               <div className="space-y-2">
                 {pairsList.map((g) =>
                   added.includes(g.id) ? (
-                    <p key={g.id} className="animate-fade flex items-center gap-2 rounded-2xl bg-white p-3 text-[14px] font-semibold ring-1 ring-black/[0.06]">
+                    <p key={g.id} className="animate-fade flex items-center gap-2 rounded-2xl bg-white p-3 fs-14 font-semibold ring-1 ring-black/[0.06]">
                       <Icon name="check" size={16} stroke={2.4} className="text-leaf" /> {t("added", { name: tr(g, lang).name })}
                     </p>
                   ) : (
@@ -1125,11 +1123,11 @@ function ItemSheet({
       </div>
       <div className="flex items-center gap-3 border-t border-line bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {paused ? (
-          <p className="flex-1 py-2 text-center text-[14px] text-black/60">{t("pausedShort")}</p>
+          <p className="flex-1 py-2 text-center fs-14 text-black/60">{t("pausedShort")}</p>
         ) : item.available ? (
           <>
             <Stepper qty={qty} min={1} onChange={(q) => setQty(Math.min(50, q))} size="lg" />
-            <button onClick={add} className="btn h-12 flex-1 justify-between px-5 text-[15.5px] text-white" style={{ background: color }}>
+            <button onClick={add} className="btn h-12 flex-1 justify-between px-5 fs-15.5 text-white" style={{ background: color }}>
               <span className="truncate">{missing && tried ? t("missingChoice", { g: missing.name.toLowerCase() }) : initial ? t("saveChange") : t("add")}</span>
               <span className="tnum">{brl(unit * qty)}</span>
             </button>
@@ -1161,7 +1159,7 @@ function CallSheet({ slug, t, table, setTable, onClose, onDone }: { slug: string
     <Sheet onClose={onClose} label={t("callServer")}>
       <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <div className="flex items-center justify-between">
-          <h3 className="text-[22px] font-extrabold">{t("needSomething")}</h3>
+          <h3 className="fs-22 font-extrabold">{t("needSomething")}</h3>
           <CloseButton onClick={onClose} />
         </div>
         <div className="mt-4">
@@ -1171,7 +1169,7 @@ function CallSheet({ slug, t, table, setTable, onClose, onDone }: { slug: string
         <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
           <button onClick={() => call("atendente")} disabled={!!busy} className="flex items-center gap-3 rounded-2xl bg-[#efefeb] p-4 text-left transition-colors hover:bg-[#e6e6e1] disabled:opacity-50">
             <span className="grid h-11 w-11 place-items-center rounded-full bg-white"><Icon name="bell" size={22} /></span>
-            <span><b className="block text-[15.5px]">{busy === "atendente" ? t("calling") : t("callServer")}</b><span className="text-[13.5px] text-black/60">{t("callServerSub")}</span></span>
+            <span><b className="block fs-15.5">{busy === "atendente" ? t("calling") : t("callServer")}</b><span className="fs-13.5 text-black/60">{t("callServerSub")}</span></span>
           </button>
           <button
             onClick={() => (table.trim() ? window.location.assign(`/r/${slug}/conta?mesa=${encodeURIComponent(table.trim())}`) : setErr(t("typeTable")))}
@@ -1179,10 +1177,10 @@ function CallSheet({ slug, t, table, setTable, onClose, onDone }: { slug: string
             className="flex items-center gap-3 rounded-2xl bg-[#efefeb] p-4 text-left transition-colors hover:bg-[#e6e6e1] disabled:opacity-50"
           >
             <span className="grid h-11 w-11 place-items-center rounded-full bg-white"><Icon name="receipt" size={22} /></span>
-            <span><b className="block text-[15.5px]">{busy === "conta" ? t("asking") : t("askBill")}</b><span className="text-[13.5px] text-black/60">{t("askBillSub")}</span></span>
+            <span><b className="block fs-15.5">{busy === "conta" ? t("asking") : t("askBill")}</b><span className="fs-13.5 text-black/60">{t("askBillSub")}</span></span>
           </button>
         </div>
-        {err && <p role="alert" className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-[14px] text-red-800">{err}</p>}
+        {err && <p role="alert" className="mt-3 rounded-xl bg-red-50 px-3 py-2 fs-14 text-red-800">{err}</p>}
       </div>
     </Sheet>
   );
@@ -1231,7 +1229,28 @@ function CartSheet(props: {
   const isRemote = channel === "delivery";
   const quote = isRemote ? deliveryQuote(r, { pickup, zone: zones.length ? zone : addr.district, subtotal }) : { ok: true as const, fee: 0, free: false };
   const fee = quote.ok ? quote.fee : 0;
-  const total = subtotal + fee;
+  // cupom: guarda o que o servidor confirmou; o desconto acompanha a sacola
+  const [coupon, setCoupon] = useState<Coupon | null>(null);
+  const [couponOpen, setCouponOpen] = useState(false);
+  const [couponText, setCouponText] = useState("");
+  const [couponErr, setCouponErr] = useState("");
+  const [couponBusy, setCouponBusy] = useState(false);
+  const discount = isRemote && !(coupon?.kind === "frete" && pickup) ? couponDiscount(coupon, subtotal, fee) : 0;
+  const usingCoupon = isRemote && !!coupon && subtotal >= coupon.min_order_cents && !(coupon.kind === "frete" && pickup);
+  async function applyCoupon() {
+    if (couponBusy) return;
+    setCouponErr("");
+    setCouponBusy(true);
+    try {
+      setCoupon(await api<Coupon>(`/api/r/${slug}/cupom`, { body: { code: couponText, subtotal, phone: f.phone, pickup } }));
+      setCouponOpen(false);
+      setErr(null);
+    } catch (e: any) {
+      setCouponErr(e.message);
+    }
+    setCouponBusy(false);
+  }
+  const total = subtotal + fee - discount;
   const missing = isRemote && !pickup && r.min_order_cents > subtotal ? r.min_order_cents - subtotal : 0;
   const toFree = isRemote && !pickup && (r.free_delivery_cents ?? 0) > 0 && subtotal < r.free_delivery_cents! ? r.free_delivery_cents! - subtotal : 0;
   const shownTotal = confirmed ?? total;
@@ -1300,11 +1319,12 @@ function CartSheet(props: {
       sessionId: store<string>("gia:sid", ""),
       lang,
       marketingOptin: isRemote && optin,
+      coupon: usingCoupon ? coupon!.code : "",
       expectedTotal: shownTotal,
     };
     // chave do envio: igual enquanto o pedido for o mesmo. Se a internet cair e a pessoa (ou o reenvio
     // automático) mandar de novo, o restaurante recebe UM pedido só.
-    const sig = JSON.stringify([body.channel, body.pickup, body.table, body.items, body.addr, body.payment, body.changeFor, body.expectedTotal]);
+    const sig = JSON.stringify([body.channel, body.pickup, body.table, body.items, body.addr, body.payment, body.changeFor, body.coupon, body.expectedTotal]);
     const pendKey = `gia:${slug}:envio`;
     const prev = store<{ key: string; sig: string } | null>(pendKey, null);
     const clientKey = prev && prev.sig === sig ? prev.key : crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -1330,6 +1350,10 @@ function CartSheet(props: {
         if (e.data?.code === "price_changed" && typeof e.data.total === "number") {
           setConfirmed(e.data.total);
           setErr({ msg: e.message, reload: true });
+        } else if (e.data?.code === "coupon_invalid") {
+          // o cupom acabou ou venceu nesse meio tempo: tira o desconto e mostra o valor certo antes de enviar de novo
+          setCoupon(null);
+          setErr({ msg: e.message });
         } else setErr({ msg: transient ? t("sendFailed") : e.message, reload: e.data?.code === "menu_changed" || e.data?.code === "sold_out" });
         return;
       }
@@ -1340,7 +1364,7 @@ function CartSheet(props: {
     <Sheet onClose={props.onClose} label={t("yourOrder")}>
       <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <h3 className="text-[22px] font-extrabold">{t("yourOrder")}</h3>
+          <h3 className="fs-22 font-extrabold">{t("yourOrder")}</h3>
           <CloseButton onClick={props.onClose} />
         </div>
         <div className="flex-1 space-y-5 overflow-y-auto p-5">
@@ -1351,9 +1375,9 @@ function CartSheet(props: {
                 <Thumb item={it!} className="h-14 w-14 shrink-0 rounded-xl" />
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold leading-tight">{tr(it!, lang).name}</p>
-                  {optSummary(it!, l.opts) && <p className="mt-0.5 text-[13px] text-black/65">{optSummary(it!, l.opts)}</p>}
-                  {l.notes && <p className="mt-0.5 text-[13px] text-black/55">{l.notes}</p>}
-                  <p className="mt-0.5 flex items-center gap-3 text-[14px]">
+                  {optSummary(it!, l.opts) && <p className="mt-0.5 fs-13 text-black/65">{optSummary(it!, l.opts)}</p>}
+                  {l.notes && <p className="mt-0.5 fs-13 text-black/55">{l.notes}</p>}
+                  <p className="mt-0.5 flex items-center gap-3 fs-14">
                     <span className="tnum text-black/65">{brl(unitOf(it!, l.opts) * l.qty)}</span>
                     <button type="button" onClick={() => props.onEdit(idx)} aria-label={t("editAria", { name: tr(it!, lang).name })} className="-my-2 inline-flex min-h-[36px] items-center gap-1 px-1 font-semibold underline decoration-black/25 underline-offset-2" style={{ color: "var(--accent-ink)" }}>
                       <Icon name="edit" size={14} /> {t("edit")}
@@ -1367,7 +1391,7 @@ function CartSheet(props: {
 
           {props.suggestions.length > 0 && (
             <div className="animate-fade rounded-3xl p-3.5" style={{ background: `${color}10` }}>
-              <p className="mb-2.5 flex items-center gap-1.5 px-0.5 text-[15px] font-bold"><Icon name="sparkle" size={16} /> {t("goesWithOrder")}</p>
+              <p className="mb-2.5 flex items-center gap-1.5 px-0.5 fs-15 font-bold"><Icon name="sparkle" size={16} /> {t("goesWithOrder")}</p>
               <div className="space-y-2">
                 {props.suggestions.map((s) => (
                   <SuggestRow key={s.id} item={s} name={tr(s, lang).name} color={color} t={t} onOpen={() => props.onOpenItem(s)} onAdd={() => props.onAddSuggestion(s.id)} />
@@ -1377,7 +1401,7 @@ function CartSheet(props: {
           )}
 
           {!props.fromQr && r.dine_in_enabled && (r.delivery_enabled || r.pickup_enabled) && (
-            <div className="flex rounded-xl bg-[#efefeb] p-1 text-[14px] font-semibold">
+            <div className="flex rounded-xl bg-[#efefeb] p-1 fs-14 font-semibold">
               <button type="button" onClick={() => props.setChannel("mesa")} className={`flex-1 rounded-lg py-2.5 transition-colors ${channel === "mesa" ? "bg-white shadow-sm" : "text-black/55"}`}>{t("imAtTable")}</button>
               <button type="button" onClick={() => props.setChannel("delivery")} className={`flex-1 rounded-lg py-2.5 transition-colors ${channel === "delivery" ? "bg-white shadow-sm" : "text-black/55"}`}>{r.delivery_enabled && r.pickup_enabled ? t("remote") : r.delivery_enabled ? t("delivery") : t("pickupShort")}</button>
             </div>
@@ -1387,8 +1411,8 @@ function CartSheet(props: {
             <div className="space-y-3">
               {props.fromQr && table && !editTable ? (
                 <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#efefeb] px-4 py-3">
-                  <span className="flex items-center gap-2 text-[16px] font-bold"><Icon name="table" size={19} /> {t("orderForTable", { n: table })}</span>
-                  <button type="button" onClick={() => setEditTable(true)} className="text-[13.5px] font-semibold underline underline-offset-2">{t("changeTable")}</button>
+                  <span className="flex items-center gap-2 fs-16 font-bold"><Icon name="table" size={19} /> {t("orderForTable", { n: table })}</span>
+                  <button type="button" onClick={() => setEditTable(true)} className="fs-13.5 font-semibold underline underline-offset-2">{t("changeTable")}</button>
                 </div>
               ) : (
                 <div>
@@ -1400,7 +1424,7 @@ function CartSheet(props: {
                 <div className="rounded-2xl p-3.5" style={{ background: `${color}10` }}>
                   <label className="label flex items-center gap-1.5" htmlFor="fone-fid"><Icon name="gift" size={16} /> {t("loyaltyPhone")}</label>
                   <input id="fone-fid" className="input" inputMode="tel" autoComplete="tel" maxLength={20} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="(11) 99999-9999" />
-                  <p className="mt-1.5 text-[13px] text-black/55">{t("loyaltyPhoneHint", { g: r.loyalty.goal, r: r.loyalty.reward })}</p>
+                  <p className="mt-1.5 fs-13 text-black/55">{t("loyaltyPhoneHint", { g: r.loyalty.goal, r: r.loyalty.reward })}</p>
                 </div>
               )}
             </div>
@@ -1409,14 +1433,14 @@ function CartSheet(props: {
               {r.delivery_enabled && r.pickup_enabled && (
                 <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("howReceive")}>
                   {([false, true] as const).map((p) => (
-                    <button key={String(p)} type="button" role="radio" aria-checked={pickup === p} onClick={() => setMode(p)} className={`flex items-center justify-center gap-2 rounded-xl px-2 py-3 text-[14.5px] font-semibold ring-1 transition-colors ${pickup === p ? "bg-ink text-white ring-ink" : "bg-white ring-black/15"}`}>
+                    <button key={String(p)} type="button" role="radio" aria-checked={pickup === p} onClick={() => setMode(p)} className={`flex items-center justify-center gap-2 rounded-xl px-2 py-3 fs-14.5 font-semibold ring-1 transition-colors ${pickup === p ? "bg-ink text-white ring-ink" : "bg-white ring-black/15"}`}>
                       <Icon name={p ? "bag" : "bike"} size={18} /> {p ? t("pickupShort") : t("delivery")}
                     </button>
                   ))}
                 </div>
               )}
               {pickup ? (
-                <div className="flex gap-3 rounded-2xl bg-[#efefeb] p-3.5 text-[14px]">
+                <div className="flex gap-3 rounded-2xl bg-[#efefeb] p-3.5 fs-14">
                   <Icon name="pin" size={18} className="mt-0.5 shrink-0" />
                   <div className="min-w-0">
                     <p className="font-semibold">{t("pickupAt")}</p>
@@ -1425,7 +1449,7 @@ function CartSheet(props: {
                   </div>
                 </div>
               ) : (
-                r.delivery_eta && <p className="flex items-center gap-1.5 text-[14px] text-black/65"><Icon name="clock" size={16} /> {t("deliveryIn", { eta: r.delivery_eta })}</p>
+                r.delivery_eta && <p className="flex items-center gap-1.5 fs-14 text-black/65"><Icon name="clock" size={16} /> {t("deliveryIn", { eta: r.delivery_eta })}</p>
               )}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
@@ -1442,44 +1466,44 @@ function CartSheet(props: {
                   <legend className="label">{t("addressTitle")}</legend>
                   <div className="flex items-end gap-2">
                     <div className="w-36">
-                      <label className="mb-1 block text-[13px] text-black/60" htmlFor="end-cep">CEP</label>
+                      <label className="mb-1 block fs-13 text-black/60" htmlFor="end-cep">CEP</label>
                       <input id="end-cep" className="input tnum" inputMode="numeric" autoComplete="postal-code" maxLength={9} value={addr.cep.length > 5 ? `${addr.cep.slice(0, 5)}-${addr.cep.slice(5)}` : addr.cep} onChange={(e) => lookupCep(e.target.value)} placeholder="00000-000" />
                     </div>
-                    <p className="pb-3 text-[13px] text-black/55" aria-live="polite">{cepState === "busy" ? t("cepBusy") : cepState === "notfound" ? t("cepNotFound") : t("cepHint")}</p>
+                    <p className="pb-3 fs-13 text-black/55" aria-live="polite">{cepState === "busy" ? t("cepBusy") : cepState === "notfound" ? t("cepNotFound") : t("cepHint")}</p>
                   </div>
                   <div className="grid grid-cols-[1fr_6.5rem] gap-2">
                     <div>
-                      <label className="mb-1 block text-[13px] text-black/60" htmlFor="end-rua">{t("street")}</label>
+                      <label className="mb-1 block fs-13 text-black/60" htmlFor="end-rua">{t("street")}</label>
                       <input id="end-rua" className="input" required autoComplete="address-line1" maxLength={120} value={addr.street} onChange={(e) => setAddr({ ...addr, street: e.target.value })} />
                     </div>
                     <div>
-                      <label className="mb-1 block text-[13px] text-black/60" htmlFor="end-num">{t("number")}</label>
+                      <label className="mb-1 block fs-13 text-black/60" htmlFor="end-num">{t("number")}</label>
                       <input id="end-num" className="input" required maxLength={12} value={addr.number} onChange={(e) => setAddr({ ...addr, number: e.target.value })} />
                     </div>
                   </div>
                   <div>
-                    <label className="mb-1 block text-[13px] text-black/60" htmlFor="end-comp">{t("complement")}</label>
+                    <label className="mb-1 block fs-13 text-black/60" htmlFor="end-comp">{t("complement")}</label>
                     <input id="end-comp" className="input" autoComplete="address-line2" maxLength={60} value={addr.complement} onChange={(e) => setAddr({ ...addr, complement: e.target.value })} placeholder={t("complementPh")} />
                   </div>
                   {zones.length ? (
                     <div>
-                      <label className="mb-1 block text-[13px] text-black/60" htmlFor="end-bairro">{t("district")}</label>
+                      <label className="mb-1 block fs-13 text-black/60" htmlFor="end-bairro">{t("district")}</label>
                       <select id="end-bairro" className="input" required value={zone} onChange={(e) => { setZone(e.target.value); setAddr({ ...addr, district: e.target.value }); }}>
                         <option value="">{t("chooseZone")}</option>
                         {zones.map((z) => (
                           <option key={z.name} value={z.name}>{z.name} · {z.fee_cents ? brl(z.fee_cents) : t("free")}</option>
                         ))}
                       </select>
-                      <p className="mt-1 text-[12.5px] text-black/55">{t("zoneHint")}</p>
+                      <p className="mt-1 fs-12.5 text-black/55">{t("zoneHint")}</p>
                     </div>
                   ) : (
                     <div>
-                      <label className="mb-1 block text-[13px] text-black/60" htmlFor="end-bairro">{t("district")}</label>
+                      <label className="mb-1 block fs-13 text-black/60" htmlFor="end-bairro">{t("district")}</label>
                       <input id="end-bairro" className="input" required maxLength={60} value={addr.district} onChange={(e) => setAddr({ ...addr, district: e.target.value })} />
                     </div>
                   )}
                   <div>
-                    <label className="mb-1 block text-[13px] text-black/60" htmlFor="end-ref">{t("reference")}</label>
+                    <label className="mb-1 block fs-13 text-black/60" htmlFor="end-ref">{t("reference")}</label>
                     <input id="end-ref" className="input" maxLength={120} value={addr.reference} onChange={(e) => setAddr({ ...addr, reference: e.target.value })} placeholder={t("referencePh")} />
                   </div>
                 </fieldset>
@@ -1488,7 +1512,7 @@ function CartSheet(props: {
                 <legend className="label">{pickup ? t("payOnPickup") : t("payOnDelivery")}</legend>
                 <div className={`grid gap-2 ${methods.length === 3 ? "grid-cols-3" : methods.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
                   {methods.map((p) => (
-                    <button key={p} type="button" aria-pressed={payment === p} onClick={() => setPayment(p)} className={`rounded-xl px-2 py-3 text-[14px] font-semibold ring-1 transition-colors ${payment === p ? "bg-ink text-white ring-ink" : "bg-white ring-black/15"}`}>
+                    <button key={p} type="button" aria-pressed={payment === p} onClick={() => setPayment(p)} className={`rounded-xl px-2 py-3 fs-14 font-semibold ring-1 transition-colors ${payment === p ? "bg-ink text-white ring-ink" : "bg-white ring-black/15"}`}>
                       {p === "cartao" ? t("card") : p === "dinheiro" ? t("cash") : PAYMENT_LABEL[p]}
                     </button>
                   ))}
@@ -1499,9 +1523,9 @@ function CartSheet(props: {
                     <input id="troco" className="input max-w-40" inputMode="decimal" value={changeFor} onChange={(e) => setChangeFor(e.target.value)} placeholder="100" />
                   </div>
                 )}
-                {payment === "pix" && <p className="mt-2 text-[13.5px] text-black/60">{t("pixNext")}</p>}
+                {payment === "pix" && <p className="mt-2 fs-13.5 text-black/60">{t("pixNext")}</p>}
               </fieldset>
-              <label className="flex items-start gap-2.5 text-[13.5px] text-black/70">
+              <label className="flex items-start gap-2.5 fs-13.5 text-black/70">
                 <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[#172033]" checked={optin} onChange={(e) => setOptin(e.target.checked)} />
                 {t("optin")}
               </label>
@@ -1512,7 +1536,26 @@ function CartSheet(props: {
             <input id="obs-pedido" className="input" maxLength={300} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={channel === "delivery" ? t("orderNotesDelivery") : t("orderNotesTable")} />
           </div>
 
-          <div className="space-y-1.5 rounded-2xl bg-[#efefeb] p-4 text-[14.5px]">
+          {isRemote && r.has_coupons && !coupon && (
+            couponOpen ? (
+              <div>
+                <label className="label" htmlFor="cupom">{t("couponAsk")}</label>
+                <div className="flex gap-2">
+                  <input id="cupom" className="input uppercase" autoCapitalize="characters" autoComplete="off" maxLength={24} value={couponText} onChange={(e) => { setCouponText(e.target.value); setCouponErr(""); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); applyCoupon(); } }} aria-describedby="cupom-msg" />
+                  <button type="button" onClick={applyCoupon} disabled={couponBusy || !couponText.trim()} className="btn-dark h-[46px] shrink-0 px-4 disabled:opacity-40">{couponBusy ? "..." : t("apply")}</button>
+                </div>
+                <p id="cupom-msg" role="alert" className="mt-1.5 fs-13.5 text-red-800">{couponErr}</p>
+              </div>
+            ) : (
+              <button type="button" onClick={() => setCouponOpen(true)} className="flex min-h-11 items-center gap-2 fs-14.5 font-semibold underline underline-offset-2">
+                <Icon name="tag" size={17} /> {t("couponAsk")}
+              </button>
+            )
+          )}
+          {coupon && isRemote && !usingCoupon && (
+            <p className="rounded-xl bg-amber-50 px-3 py-2.5 fs-14 text-amber-950">{coupon.kind === "frete" && pickup ? t("couponDeliveryOnly") : t("couponMin", { c: coupon.code, v: brl(coupon.min_order_cents) })}</p>
+          )}
+          <div className="space-y-1.5 rounded-2xl bg-[#efefeb] p-4 fs-14.5">
             <div className="flex justify-between"><span>{t("subtotal")}</span><span className="tnum">{brl(subtotal)}</span></div>
             {isRemote && !pickup && (
               <div className="flex justify-between">
@@ -1521,16 +1564,22 @@ function CartSheet(props: {
               </div>
             )}
             {isRemote && pickup && <div className="flex justify-between"><span>{t("pickupShort")}</span><span>{t("free")}</span></div>}
-            <div className="flex justify-between pt-1 font-display text-[18px] font-bold"><span>{t("total")}</span><span className="tnum">{brl(shownTotal)}</span></div>
+            {discount > 0 && (
+              <div className="flex justify-between font-semibold text-emerald-800">
+                <span>{t("coupon")} {coupon!.code} <button type="button" onClick={() => { setCoupon(null); setCouponText(""); }} className="ml-1 fs-13 underline underline-offset-2">{t("remove")}</button></span>
+                <span className="tnum">-{brl(discount)}</span>
+              </div>
+            )}
+            <div className="flex justify-between pt-1 font-display fs-18 font-bold"><span>{t("total")}</span><span className="tnum">{brl(shownTotal)}</span></div>
           </div>
-          {toFree > 0 && !missing && <p className="rounded-xl bg-emerald-50 px-3 py-2.5 text-[14px] text-emerald-950">{t("toFree", { v: brl(toFree) })}</p>}
+          {toFree > 0 && !missing && <p className="rounded-xl bg-emerald-50 px-3 py-2.5 fs-14 text-emerald-950">{t("toFree", { v: brl(toFree) })}</p>}
           {missing > 0 && (
-            <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-[14px] text-amber-950">
+            <p className="rounded-xl bg-amber-50 px-3 py-2.5 fs-14 text-amber-950">
               {t("minMissing", { v: brl(missing), m: brl(r.min_order_cents) })}
             </p>
           )}
           {err && (
-            <div role="alert" className="rounded-xl bg-red-50 px-3 py-2.5 text-[14px] text-red-800">
+            <div role="alert" className="rounded-xl bg-red-50 px-3 py-2.5 fs-14 text-red-800">
               {err.msg}
               {err.reload && (
                 <button type="button" onClick={() => window.location.reload()} className="mt-2 block font-semibold underline underline-offset-2">{t("refreshMenu")}</button>
@@ -1539,13 +1588,13 @@ function CartSheet(props: {
           )}
         </div>
         <div className="border-t border-line bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <button disabled={!!busy || !visible.length || missing > 0} aria-busy={!!busy} className="btn h-[52px] w-full justify-between px-5 text-[16px] text-white disabled:bg-black/30" style={busy || !visible.length || missing > 0 ? undefined : { background: color }}>
+          <button disabled={!!busy || !visible.length || missing > 0} aria-busy={!!busy} className="btn h-[52px] w-full justify-between px-5 fs-16 text-white disabled:bg-black/30" style={busy || !visible.length || missing > 0 ? undefined : { background: color }}>
             <span>{busy === "retrying" ? t("retrying") : busy ? t("sending") : confirmed != null ? t("sendNewTotal") : channel === "mesa" ? t("sendKitchen") : t("send")}</span>
             <span className="tnum">{brl(shownTotal)}</span>
           </button>
           {isRemote && r.whatsapp && visible.length > 0 && (
             <a
-              className="mt-2 flex h-10 items-center justify-center gap-1.5 text-[14px] font-semibold text-black/60 underline-offset-2 hover:underline"
+              className="mt-2 flex h-10 items-center justify-center gap-1.5 fs-14 font-semibold text-black/60 underline-offset-2 hover:underline"
               href={`https://wa.me/55${r.whatsapp.replace(/^55/, "")}?text=${encodeURIComponent(
                 `${t("yourOrder")} (${r.name}):\n${visible.map(({ l, it }) => `${l.qty}x ${tr(it!, "pt").name}${optSummary(it!, l.opts) ? ` [${optSummary(it!, l.opts)}]` : ""}${l.notes ? ` (${l.notes})` : ""}`).join("\n")}\n${t("total")}: ${brl(total)}${pickup ? `\n${t("pickupShort")}` : addr.street ? `\n${formatAddress(readAddress(addr))}` : ""}`
               )}`}
@@ -1579,22 +1628,22 @@ function PriceTag({ item, color, t }: { item: MenuItem; color: string; t: T }) {
   const minAdd = (item.options ?? []).filter((g) => g.min > 0).reduce((s, g) => s + Math.min(...g.choices.map((c) => c.price_cents)) * g.min, 0);
   return (
     <span className="mr-1 inline-flex items-baseline gap-1.5">
-      {from && <span className="text-[12.5px] text-black/60">{t("fromPrice")}</span>}
-      <span className="tnum text-[15.5px] font-bold" style={{ color: "var(--accent-ink)" }}>{brl(now + minAdd)}</span>
-      {now < item.price_cents && <span className="tnum text-[13px] text-black/60 line-through">{brl(item.price_cents + minAdd)}</span>}
+      {from && <span className="fs-12.5 text-black/60">{t("fromPrice")}</span>}
+      <span className="tnum fs-15.5 font-bold" style={{ color: "var(--accent-ink)" }}>{brl(now + minAdd)}</span>
+      {now < item.price_cents && <span className="tnum fs-13 text-black/60 line-through">{brl(item.price_cents + minAdd)}</span>}
     </span>
   );
 }
 function PopularPill({ t }: { t: T }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[12px] font-bold text-amber-900">
+    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 fs-12 font-bold text-amber-900">
       <Icon name="sparkle" size={12} /> {t("popular")}
     </span>
   );
 }
 function PromoPill({ item, t }: { item: MenuItem; t: T }) {
   const to = item.promo?.to;
-  return <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[12px] font-bold text-emerald-900">{to ? t("promoUntil", { h: to.replace(":00", "h").replace(":", "h") }) : t("promo")}</span>;
+  return <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 fs-12 font-bold text-emerald-900">{to ? t("promoUntil", { h: to.replace(":00", "h").replace(":", "h") }) : t("promo")}</span>;
 }
 
 /** Título de seção com o símbolo da categoria (bebidas, combos, ofertas...). */
@@ -1605,8 +1654,8 @@ function SectionTitle({ icon, title, sub, color, className = "" }: { icon: strin
         <Icon name={icon as IconName} size={21} stroke={1.8} />
       </span>
       <div className="min-w-0">
-        <h2 className="text-[21px] font-extrabold leading-tight">{title}</h2>
-        {sub && <p className="text-[13px] text-black/55">{sub}</p>}
+        <h2 className="fs-21 font-extrabold leading-tight">{title}</h2>
+        {sub && <p className="fs-13 text-black/55">{sub}</p>}
       </div>
     </div>
   );

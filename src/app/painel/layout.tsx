@@ -15,10 +15,13 @@ const NAV = [
   { href: "/painel", label: "Pedidos", short: "Pedidos", icon: "receipt", group: "Dia a dia" },
   { href: "/painel/cardapio", label: "Cardápio", short: "Cardápio", icon: "list", group: "Dia a dia" },
   { href: "/painel/qrcodes", label: "QR codes e links", short: "QR codes", icon: "qr", group: "Dia a dia" },
+  { href: "/painel/cupons", label: "Cupons", short: "Cupons", icon: "tag", group: "Dia a dia", mobileHidden: true },
+  { href: "/painel/imprimir", label: "Cardápio em papel", short: "Papel", icon: "printer", group: "Dia a dia", mobileHidden: true },
   { href: "/painel/importar", label: "Importar por foto", short: "Importar", icon: "camera", ai: true, group: "Dia a dia" },
   { href: "/painel/insights", label: "Resultados", short: "Resultados", icon: "chart", group: "Acompanhar" },
   { href: "/painel/config", label: "Configurações", short: "Ajustes", icon: "settings", group: "Acompanhar" },
   { href: "/painel/ajuda", label: "Ajuda e tutoriais", short: "Ajuda", icon: "help", group: "Acompanhar", mobileHidden: true },
+  { href: "/painel/equipe", label: "Área da equipe", short: "Equipe", icon: "shield", group: "Acompanhar", mobileHidden: true, team: true },
 ];
 
 let audio: AudioContext | null = null;
@@ -44,7 +47,7 @@ function beep(kind: "pedido" | "chamado" = "pedido") {
 export default function PainelLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const path = usePathname();
-  const [state, setState] = useState<{ restaurant: any; aiEnabled: boolean; waiter?: boolean; counts?: any } | null>(null);
+  const [state, setState] = useState<{ restaurant: any; aiEnabled: boolean; waiter?: boolean; team?: boolean; counts?: any } | null>(null);
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [calls, setCalls] = useState<Call[]>([]);
   const [offline, setOffline] = useState(false);
@@ -155,7 +158,7 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
     );
   const r = state.restaurant;
   const trialDays = r.trial_ends_at ? Math.ceil((new Date(r.trial_ends_at).getTime() - Date.now()) / 86400000) : null;
-  const nav = NAV.filter((n) => !n.ai || state.aiEnabled);
+  const nav = NAV.filter((n) => (!n.ai || state.aiEnabled) && (!n.team || state.team));
   const isActive = (href: string) => (href === "/painel" ? path === "/painel" : path.startsWith(href));
   const logout = async () => {
     await api("/api/auth/logout", { method: "POST" }).catch(() => {});

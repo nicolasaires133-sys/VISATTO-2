@@ -23,7 +23,7 @@ export default function Rate({ slug, id, initial = 0, color, name, title = "Como
   }
   return (
     <section className="animate-enter mt-7 rounded-2xl p-4 ring-1 ring-black/10" aria-label="Avaliar">
-      <h3 className="text-[16px] font-bold">{sent && stars >= 4 ? "Obrigado!" : title}</h3>
+      <h3 className="fs-16 font-bold">{sent && stars >= 4 ? "Obrigado!" : title}</h3>
       <div className="mt-2 flex gap-1.5" role="radiogroup" aria-label="Nota de 1 a 5">
         {[1, 2, 3, 4, 5].map((n) => (
           <button
@@ -37,7 +37,7 @@ export default function Rate({ slug, id, initial = 0, color, name, title = "Como
               setTold(false);
               send(n);
             }}
-            className="grid h-11 w-11 place-items-center rounded-xl text-[24px] transition-transform active:scale-90"
+            className="grid h-11 w-11 place-items-center rounded-xl fs-24 transition-transform active:scale-90"
             style={{ background: n <= stars ? color : "#efefeb", color: n <= stars ? "#fff" : "#00000040" }}
           >
             ★
@@ -51,7 +51,7 @@ export default function Rate({ slug, id, initial = 0, color, name, title = "Como
           <button disabled={busy || !comment.trim()} onClick={() => send(stars, comment.trim())} className="btn-dark mt-2 h-10 px-4">Enviar comentário</button>
         </div>
       )}
-      {told && <p className="mt-3 text-[14px] text-black/65">Recebemos o seu comentário. Obrigado por contar.</p>}
+      {told && <p className="mt-3 fs-14 text-black/65">Recebemos o seu comentário. Obrigado por contar.</p>}
       {sent && stars > 0 && review && (
         <a href={review} target="_blank" rel="noopener" className={`mt-3 h-11 w-full ${stars >= 4 ? "btn-dark" : "btn-ghost"}`}>
           Avaliar o {name} no Google

@@ -9,6 +9,8 @@ import { ok, fail, toCents } from "@/lib/http";
 import { loadMenu, restaurantBySlug } from "@/lib/menu";
 import { allow, clientIp } from "@/lib/limit";
 import { priceWith } from "@/lib/options";
+import { cleanCode, couponDiscount } from "@/lib/coupons";
+import { couponProblem, findCoupon, type CouponRow } from "@/lib/couponCheck";
 import { addressProblem, deliveryQuote, formatAddress, readAddress, readMode, readPayMethods } from "@/lib/delivery";
 
 const brl = (c: number) => `R$ ${(c / 100).toFixed(2).replace(".", ",")}`;
@@ -122,7 +124,17 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     fee = q.fee;
     if (readMode(r.delivery_mode) !== "bairro") zone = "";
   }
-  const total = subtotal + fee;
+  // cupom: o celular manda só o código; valor e regras são conferidos aqui (e de novo na hora de gravar)
+  const code = channel === "delivery" ? cleanCode(b.coupon) : "";
+  let coupon: CouponRow | null = null;
+  if (code) {
+    const base = await getDB();
+    coupon = await findCoupon(base, r.id, code);
+    const why = await couponProblem(base, r.id, coupon, { subtotal, phone, pickup });
+    if (why) return fail(why, 409, { code: "coupon_invalid" });
+  }
+  const discount = couponDiscount(coupon, subtotal, fee);
+  const total = subtotal + fee - discount;
   if (changeFor && changeFor < total) return fail(`O troco precisa ser para um valor maior que o total (${brl(total)}).`);
 
   // o cliente viu um total; se mudou (preço, promoção que acabou, taxa), confirma de novo antes de cobrar diferente
@@ -140,13 +152,19 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
       const [o] = await t.query<{ id: string; number: number }>(`SELECT id, number FROM orders WHERE restaurant_id=$1 AND client_key=$2`, [r.id, clientKey]);
       if (o) return { ...o, repeated: true };
     }
+    // dois pedidos ao mesmo tempo não passam do limite do cupom: aqui já estamos na fila da loja
+    if (coupon) {
+      const fresh = await findCoupon(t as any, r.id, coupon.code);
+      const why = await couponProblem(t as any, r.id, fresh, { subtotal, phone, pickup });
+      if (why) throw Object.assign(new Error("cupom"), { couponWhy: why });
+    }
     const [{ n }] = await t.query<{ n: number }>(`SELECT COALESCE(MAX(number),0)::int + 1 AS n FROM orders WHERE restaurant_id=$1`, [r.id]);
     await t.query(
       `INSERT INTO orders (id, restaurant_id, number, channel, table_label, customer_name, customer_phone, address, notes,
                            subtotal_cents, delivery_fee_cents, total_cents, ai_cents, session_id, payment, change_for_cents,
-                           suggest_cents, lang, marketing_optin, pickup, client_key, address_json, zone)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22::jsonb,$23)`,
-      [id, r.id, n, channel, table, name, phone, address, notes, subtotal, fee, total, aiCents, sessionId, payment, changeFor, suggestCents, lang, optin, pickup, clientKey, addr ? JSON.stringify(addr) : null, zone]
+                           suggest_cents, lang, marketing_optin, pickup, client_key, address_json, zone, coupon_code, discount_cents)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22::jsonb,$23,$24,$25)`,
+      [id, r.id, n, channel, table, name, phone, address, notes, subtotal, fee, total, aiCents, sessionId, payment, changeFor, suggestCents, lang, optin, pickup, clientKey, addr ? JSON.stringify(addr) : null, zone, coupon?.code ?? "", discount]
     );
     const values: unknown[] = [];
     const rows = lines.map((l, i) => {
@@ -159,6 +177,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     await t.query(`INSERT INTO order_items (id, order_id, item_id, name, price_cents, qty, notes, via_ai, via_suggestion, options) VALUES ${rows.join(",")}`, values);
     return { id, number: n, repeated: false };
   }).catch(async (e: any) => {
+    if (e?.couponWhy) return { couponWhy: String(e.couponWhy) };
     // corrida rara entre duas instâncias com a mesma chave: devolve o pedido que ganhou
     if (clientKey && (e?.code === "23505" || /duplicate key|unique/i.test(String(e?.message)))) {
       const o = await existing(r.id, clientKey);
@@ -167,6 +186,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     console.error("[pedido] falhou ao gravar", e);
     return null;
   });
+  if (saved && "couponWhy" in saved) return fail(String(saved.couponWhy), 409, { code: "coupon_invalid" });
   if (!saved) return fail("Não conseguimos registrar o pedido agora. Nada foi cobrado. Tente enviar de novo.", 503);
   return ok({ id: saved.id, number: saved.number, total, fee, repeated: saved.repeated || undefined });
 }

@@ -16,6 +16,49 @@ export type Guia = {
 
 export const GUIAS: Guia[] = [
   {
+    id: "lancar-pedido",
+    titulo: "Lançar o pedido de quem está sem celular",
+    resumo: "A equipe anota pelo próprio cardápio, já na mesa certa.",
+    passos: [
+      "Na tela Pedidos, toque em Lançar pedido e escreva o número da mesa.",
+      "O cardápio abre com a faixa \"Pedido lançado pela equipe\". Marque os pratos como o cliente faria.",
+      "Abra a sacola e envie. O pedido aparece em Novos e entra na conta da mesa.",
+    ],
+    href: "/painel",
+    acao: "Abrir Pedidos",
+    tela: "pedidos",
+    minutos: 1,
+  },
+  {
+    id: "cardapio-papel",
+    titulo: "Imprimir o cardápio em papel",
+    resumo: "Uma folha A4 com os preços de agora, para quem prefere papel.",
+    passos: [
+      "Abra Cardápio em papel e escolha o tamanho da letra e o que mostrar.",
+      "Desmarque as categorias que não quer na folha.",
+      "Toque em Imprimir ou salvar em PDF. Quando mudar um preço, imprima de novo.",
+    ],
+    href: "/painel/imprimir",
+    acao: "Abrir Cardápio em papel",
+    tela: "cardapio",
+    minutos: 2,
+  },
+  {
+    id: "criar-cupom",
+    titulo: "Criar um cupom de desconto",
+    resumo: "Para trazer clientes de volta na entrega e na retirada.",
+    passos: [
+      "Abra Cupons, escreva o código e escolha porcentagem, valor em reais ou entrega grátis.",
+      "Se quiser, defina pedido mínimo, limite de usos e até quando vale.",
+      "Toque em Enviar para mandar o cupom pelo WhatsApp. O cliente digita o código na sacola.",
+      "Para parar o cupom, desligue a chave. Os pedidos já feitos não mudam.",
+    ],
+    href: "/painel/cupons",
+    acao: "Abrir Cupons",
+    tela: "config",
+    minutos: 2,
+  },
+  {
     id: "receber-pedido",
     titulo: "Receber e entregar um pedido",
     resumo: "O pedido chega sozinho, com o número da mesa. Você só vai tocando no botão de cada etapa.",

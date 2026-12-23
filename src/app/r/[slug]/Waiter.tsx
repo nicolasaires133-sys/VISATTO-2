@@ -174,9 +174,9 @@ export default function Waiter(props: {
 
 function Bubble({ role, children }: { role: "user" | "assistant"; children: React.ReactNode }) {
   return role === "user" ? (
-    <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-ink px-3.5 py-2.5 text-[15px] text-white">{children}</p>
+    <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-ink px-3.5 py-2.5 fs-15 text-white">{children}</p>
   ) : (
-    <p className="w-fit max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-bl-sm bg-white px-3.5 py-2.5 text-[15px] ring-1 ring-black/5">{children}</p>
+    <p className="w-fit max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-bl-sm bg-white px-3.5 py-2.5 fs-15 ring-1 ring-black/5">{children}</p>
   );
 }
 

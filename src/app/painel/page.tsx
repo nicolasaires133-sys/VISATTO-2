@@ -10,6 +10,7 @@ import Icon from "@/components/Icon";
 import { brl, PAYMENT_LABEL, STATUS_LABEL } from "@/lib/format";
 import { usePainel, type Call, type Order } from "./ctx";
 import Cozinha from "./Cozinha";
+import { Dialog } from "./ui";
 
 type Kind = "mesa" | "delivery" | "retirada";
 const NEXT: Record<string, Record<Kind, string> & { label: Record<Kind, string> }> = {
@@ -41,6 +42,7 @@ export default function Pedidos() {
   const [ticket, setTicket] = useState<Order | null>(null);
   const [refuse, setRefuse] = useState<Order | null>(null);
   const [kitchen, setKitchen] = useState(false);
+  const [launch, setLaunch] = useState(false);
   const [, tick] = useState(0);
 
   // os "há X min" andam sozinhos
@@ -120,6 +122,11 @@ export default function Pedidos() {
         </div>
         <div className="flex flex-wrap gap-2">
           <ComoUsar tela="pedidos" />
+          {r.dine_in_enabled && (
+            <button onClick={() => setLaunch(true)} disabled={paused} title={paused ? "Volte a receber pedidos para lançar" : "Para o cliente que está sem celular"} className="btn-ghost disabled:opacity-50">
+              <Icon name="plus" size={17} /> Lançar pedido
+            </button>
+          )}
           <button onClick={() => setKitchen(true)} className="btn-ghost" title="Tela cheia para tablet ou TV na cozinha">
             <Icon name="chef" size={17} />
             Modo cozinha
@@ -141,6 +148,8 @@ export default function Pedidos() {
           <span><b>Pedidos pausados.</b> Os clientes continuam vendo o cardápio e os pratos em 3D, mas não conseguem enviar pedidos pelo celular.</span>
         </p>
       )}
+
+      {launch && <LaunchDialog slug={r.slug} tables={[...new Set(orders.filter((o) => o.channel === "mesa" && !o.closed_at && o.status !== "cancelado").map((o) => o.table_label))].slice(0, 12)} onClose={() => setLaunch(false)} />}
 
       {calls.length > 0 && (
         <section className="mt-5" aria-label="Chamados das mesas">
@@ -281,6 +290,7 @@ function OrderCard({ o, onMove, onPrint, onRefuse, onReward }: { o: Order; onMov
           <p className="font-semibold">{o.customer_name} · {fmtPhone(o.customer_phone)}</p>
           {o.pickup ? <p className="font-semibold text-emerald-800">Vai retirar no balcão</p> : <p className="text-black/70">{o.address}</p>}
           {!o.pickup && <p className="text-black/60">Taxa de entrega: {o.delivery_fee_cents ? brl(o.delivery_fee_cents) : "grátis"}{o.zone ? ` (${o.zone})` : ""}</p>}
+          {!!o.discount_cents && <p className="text-black/60">Cupom {o.coupon_code}: -{brl(o.discount_cents)}</p>}
           {o.payment && (
             <p className="pt-0.5 font-semibold">
               Pagamento: {o.pickup && o.payment === "cartao" ? "Cartão na retirada" : PAYMENT_LABEL[o.payment] ?? o.payment}
@@ -353,6 +363,31 @@ function Tips() {
 }
 
 /** Para quem acabou de criar a conta: o caminho até o primeiro pedido. */
+/** O cliente não quer usar o celular: a equipe anota pelo próprio cardápio, já na mesa certa. */
+function LaunchDialog({ slug, tables, onClose }: { slug: string; tables: string[]; onClose: () => void }) {
+  const [t, setT] = useState("");
+  const go = (x: string) => { if (x.trim()) window.location.href = `/r/${slug}?mesa=${encodeURIComponent(x.trim())}&equipe=1`; };
+  return (
+    <Dialog label="Lançar pedido" onClose={onClose}>
+      <form className="p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]" onSubmit={(e) => { e.preventDefault(); go(t); }}>
+        <h3 className="text-[21px] font-extrabold">Lançar pedido</h3>
+        <p className="mt-1.5 text-[14.5px] text-black/65">Para o cliente que está sem celular. Escolha a mesa, marque os pratos e envie: o pedido chega aqui como os outros.</p>
+        <label className="label mt-4 block" htmlFor="l-mesa">Número da mesa</label>
+        <input id="l-mesa" className="input h-12" autoFocus maxLength={20} inputMode="numeric" value={t} onChange={(e) => setT(e.target.value)} />
+        {tables.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2" aria-label="Mesas com pedido aberto">
+            {tables.map((x) => <button key={x} type="button" onClick={() => go(x)} className="btn-ghost h-10 px-3.5 text-[14px]">Mesa {x}</button>)}
+          </div>
+        )}
+        <div className="mt-5 flex gap-2">
+          <button type="button" className="btn-ghost h-12 flex-1" onClick={onClose}>Cancelar</button>
+          <button className="btn-primary h-12 flex-1" disabled={!t.trim()}>Abrir cardápio</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 function FirstSteps({ counts, slug }: { counts: { items: number; models: number; orders: number }; slug: string }) {
   const steps = [
     { done: counts.items > 0, title: "Monte o cardápio", text: "Cadastre as categorias e os pratos, com preço e foto.", href: "/painel/cardapio", cta: "Abrir o cardápio" },
@@ -413,6 +448,7 @@ function Ticket({ o, name }: { o: Order; name: string }) {
           <br />
           {!o.pickup ? `Entrega: ${o.delivery_fee_cents ? brl(o.delivery_fee_cents) : "grátis"}` : ""}
           {!o.pickup ? <br /> : null}
+          {o.discount_cents ? <>Cupom {o.coupon_code}: -{brl(o.discount_cents)}<br /></> : null}
           {o.payment ? `Pagamento: ${PAYMENT_LABEL[o.payment] ?? o.payment}` : ""}
           {o.payment === "dinheiro" && (o.change_for_cents ?? 0) > 0 ? ` (troco para ${brl(o.change_for_cents!)})` : ""}
         </p>

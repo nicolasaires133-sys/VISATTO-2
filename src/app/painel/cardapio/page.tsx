@@ -128,6 +128,9 @@ export default function Cardapio() {
         sub={items.length ? <>{items.length} {items.length === 1 ? "prato" : "pratos"} · <b className="text-ink">{with3d} com 3D na mesa</b>. O que você muda aqui aparece na hora para o cliente{waiter ? " e para o garçom de IA" : ""}.</> : "Cadastre seus pratos. O 3D é feito pela nossa equipe."}
       >
         <ComoUsar tela="cardapio" />
+        <Link href="/painel/imprimir" className="btn-ghost">
+          <Icon name="printer" size={17} /> Cardápio em papel
+        </Link>
         {aiEnabled && (
           <Link href="/painel/importar" className="btn-ghost">
             <Icon name="camera" size={17} /> Importar por foto

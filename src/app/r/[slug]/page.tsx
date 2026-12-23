@@ -13,7 +13,7 @@ const menuOf = cache((slug: string) => publicMenu(slug));
 
 type Props = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ mesa?: string; modo?: string; prato?: string }>;
+  searchParams: Promise<{ mesa?: string; modo?: string; prato?: string; equipe?: string }>;
 };
 
 // Título e descrição que aparecem quando o link do cardápio é colado no WhatsApp ou no Instagram
@@ -58,5 +58,5 @@ export default async function Page(props: Props) {
   }
   if (!menu) notFound();
   const mesa = String(sp.mesa ?? "").slice(0, 20);
-  return <CustomerApp slug={slug} mesa={mesa} modo={sp.modo ?? ""} prato={sp.prato ?? ""} initial={JSON.parse(JSON.stringify(menu))} />;
+  return <CustomerApp slug={slug} mesa={mesa} modo={sp.modo ?? ""} prato={sp.prato ?? ""} equipe={sp.equipe === "1" && !!mesa} initial={JSON.parse(JSON.stringify(menu))} />;
 }

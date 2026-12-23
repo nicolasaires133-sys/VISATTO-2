@@ -110,14 +110,14 @@ export function CloseButton({ onClick, className = "" }: { onClick: () => void; 
 
 export function Pill({ children, tone = "plain" }: { children: React.ReactNode; tone?: "plain" | "warn" }) {
   return (
-    <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${tone === "warn" ? "bg-amber-100 text-amber-900" : "bg-black/[0.06] text-black/65"}`}>{children}</span>
+    <span className={`rounded-full px-2 py-0.5 fs-11.5 font-semibold ${tone === "warn" ? "bg-amber-100 text-amber-900" : "bg-black/[0.06] text-black/65"}`}>{children}</span>
   );
 }
 
 /** Selo dos pratos que dá para ver na mesa pela câmera. */
 export function ArBadge({ className = "" }: { className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full bg-ink px-2 py-[3px] text-[11.5px] font-semibold text-white ${className}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full bg-ink px-2 py-[3px] fs-11.5 font-semibold text-white ${className}`}>
       <Icon name="scan" size={13} stroke={2} />
       Ver na mesa
     </span>
@@ -125,6 +125,20 @@ export function ArBadge({ className = "" }: { className?: string }) {
 }
 
 /** Tema escuro do cardápio: "escuro" sempre, "auto" quando o celular do cliente está no modo escuro. */
+/** "Letras maiores": o tamanho escolhido fica guardado no celular e vale em todas as telas do cardápio. */
+export function useBigText(): [boolean, (on: boolean) => void] {
+  const [big, setBig] = useState(false);
+  useEffect(() => {
+    setBig(store<boolean>("gia:letras", false));
+    return () => { delete document.documentElement.dataset.letras; };
+  }, []);
+  useEffect(() => {
+    if (big) document.documentElement.dataset.letras = "g";
+    else delete document.documentElement.dataset.letras;
+  }, [big]);
+  return [big, (on) => { setBig(on); save("gia:letras", on); }];
+}
+
 export function useMenuTheme(theme?: string) {
   useEffect(() => {
     const el = document.documentElement;
@@ -145,7 +159,7 @@ export function useMenuTheme(theme?: string) {
 /** Selo discreto de 3D no canto da foto (o "ver na mesa" aparece quando a pessoa abre o prato). */
 export function Chip3D({ className = "", label = "3D" }: { className?: string; label?: string }) {
   return (
-    <span className={`inline-flex items-center gap-0.5 rounded-full bg-[rgba(255,255,255,0.95)] px-1.5 py-[3px] text-[10.5px] font-bold text-[#172033] shadow-sm ${className}`} aria-label={label} title={label}>
+    <span className={`inline-flex items-center gap-0.5 rounded-full bg-[rgba(255,255,255,0.95)] px-1.5 py-[3px] fs-10.5 font-bold text-[#172033] shadow-sm ${className}`} aria-label={label} title={label}>
       <Icon name="cube" size={12} stroke={2} />3D
     </span>
   );
@@ -173,7 +187,7 @@ export function TagPill({ tag }: { tag: string }) {
   const icon = TAG_ICON[tag];
   const tone = tag === "picante" ? "bg-red-50 text-red-800" : tag === "vegano" || tag === "vegetariano" || tag === "fit" ? "bg-emerald-50 text-emerald-800" : tag === "combo" ? "bg-indigo-50 text-indigo-900" : tag === "novidade" ? "bg-amber-50 text-amber-900" : "bg-black/[0.06] text-black/65";
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${tone}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 fs-11.5 font-semibold ${tone}`}>
       {icon && <Icon name={icon as IconName} size={12} stroke={2} />}
       {tag.charAt(0).toUpperCase() + tag.slice(1)}
     </span>
@@ -187,7 +201,7 @@ export function Stepper({ qty, onChange, min = 0, size = "md" }: { qty: number; 
       <button type="button" aria-label="Diminuir" className={`grid ${b} place-items-center disabled:opacity-30`} disabled={qty <= min} onClick={() => onChange(qty - 1)}>
         <Icon name="minus" size={16} stroke={2.2} />
       </button>
-      <span className="tnum w-6 text-center text-[15px] font-bold" aria-live="polite">{qty}</span>
+      <span className="tnum w-6 text-center fs-15 font-bold" aria-live="polite">{qty}</span>
       <button type="button" aria-label="Aumentar" className={`grid ${b} place-items-center`} onClick={() => onChange(qty + 1)}>
         <Icon name="plus" size={16} stroke={2.2} />
       </button>

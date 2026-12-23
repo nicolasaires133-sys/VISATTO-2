@@ -261,6 +261,26 @@ ALTER TABLE categories ADD COLUMN IF NOT EXISTS icon TEXT DEFAULT '';
 -- v12: tema do cardápio do cliente (claro, escuro ou automático pelo celular)
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS menu_theme TEXT DEFAULT 'claro';
 
+-- v13: cupons (entrega e retirada) e pedidos de 3D feitos pelo dono
+CREATE TABLE IF NOT EXISTS coupons (
+  id TEXT PRIMARY KEY,
+  restaurant_id TEXT NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+  code TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  value INTEGER NOT NULL DEFAULT 0,
+  min_order_cents INTEGER NOT NULL DEFAULT 0,
+  max_uses INTEGER NOT NULL DEFAULT 0,
+  once_per_customer BOOLEAN NOT NULL DEFAULT TRUE,
+  expires_on DATE,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS coupons_rest_code ON coupons(restaurant_id, code);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS coupon_code TEXT DEFAULT '';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount_cents INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS orders_coupon ON orders(restaurant_id, coupon_code) WHERE coupon_code <> '';
+ALTER TABLE items ADD COLUMN IF NOT EXISTS model_requested_at TIMESTAMPTZ;
+
 -- v2: número do pedido único por restaurante
 CREATE UNIQUE INDEX IF NOT EXISTS orders_rest_number ON orders(restaurant_id, number);
 `;

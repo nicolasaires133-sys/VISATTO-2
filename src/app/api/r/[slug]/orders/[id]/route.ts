@@ -1,6 +1,8 @@
 import { getDB } from "@/lib/db";
 import { ok, fail } from "@/lib/http";
-import { restaurantBySlug } from "@/lib/menu";
+import { loadMenu, restaurantBySlug } from "@/lib/menu";
+import { categoryKind } from "@/lib/sell";
+import { basePrice } from "@/lib/options";
 import { estimateMinutes } from "@/lib/eta";
 import { readLoyalty, stampsOf } from "@/lib/loyalty";
 import { cityFrom, pixPayload } from "@/lib/pix";
@@ -11,7 +13,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ slug: string; 
   if (!r) return fail("Restaurante não encontrado.", 404);
   const db = await getDB();
   const [order] = await db.query(
-    `SELECT id, number, channel, table_label, status, subtotal_cents, delivery_fee_cents, total_cents, created_at, updated_at,
+    `SELECT id, number, channel, table_label, status, subtotal_cents, delivery_fee_cents, total_cents, coupon_code, discount_cents, created_at, updated_at,
             payment, change_for_cents, customer_phone, pickup, address, zone
        FROM orders WHERE id=$1 AND restaurant_id=$2`,
     [id, r.id]
@@ -28,7 +30,22 @@ export async function GET(_req: Request, ctx: { params: Promise<{ slug: string; 
     order.payment === "pix" && r.pix_key && order.status !== "cancelado"
       ? pixPayload({ key: r.pix_key, name: r.pix_name || r.name, city: r.pix_city || cityFrom(r.address || ""), amountCents: order.total_cents, txid: `PEDIDO${order.number}` })
       : "";
+  // já comeu e não pediu doce: sugere sobremesa ou café na própria tela do pedido
+  let after: { id: string; name: string; image: string; price_cents: number }[] = [];
+  if (order.channel === "mesa" && order.status === "entregue" && r.accepting_orders !== false) {
+    const { categories, items: menu } = await loadMenu(r.id);
+    const kind = new Map(categories.map((c) => [c.id, categoryKind(c.name)]));
+    const sweet = menu.filter((i) => kind.get(i.category_id ?? "") === "sobremesa");
+    const had = new Set(items.map((i) => i.item_id));
+    if (!sweet.some((i) => had.has(i.id)))
+      after = sweet
+        .filter((i) => i.available)
+        .sort((a, b) => Number(!!b.promote) - Number(!!a.promote) || Number(!!b.model_published) - Number(!!a.model_published))
+        .slice(0, 3)
+        .map((i) => ({ id: i.id, name: i.name, image: i.photo_mode === "none" ? "" : i.image, price_cents: basePrice(i) }));
+  }
   return ok({
+    after,
     order: { ...pub, items, stars: fb?.stars ?? 0 },
     eta,
     loyalty,

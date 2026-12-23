@@ -23,6 +23,8 @@ export type Order = {
   /** cliente busca no balcão (sem entrega) */
   pickup?: boolean;
   zone?: string;
+  coupon_code?: string;
+  discount_cents?: number;
   /** prêmio do cartão fidelidade liberado para este cliente */
   reward?: string;
   items: { name: string; qty: number; notes: string; price_cents: number; via_ai?: boolean }[];
@@ -33,6 +35,8 @@ export type PainelState = {
   restaurant: any;
   aiEnabled: boolean;
   waiter?: boolean;
+  /** conta da equipe da Visatto (publica 3D em qualquer restaurante) */
+  team?: boolean;
   counts?: { items: number; models: number; orders: number };
   reload: () => Promise<void>;
   /** pedidos e chamados das mesas, atualizados sozinhos em qualquer tela do painel */

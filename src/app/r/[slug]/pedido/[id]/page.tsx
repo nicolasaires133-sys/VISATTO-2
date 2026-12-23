@@ -8,7 +8,7 @@ import Icon from "@/components/Icon";
 import { brl, PAYMENT_LABEL } from "@/lib/format";
 import Rate from "../../Rate";
 import Stamps from "../../Stamps";
-import { save, useMenuTheme } from "../../parts";
+import { save, useBigText, useMenuTheme } from "../../parts";
 
 const STEPS = {
   mesa: [
@@ -90,6 +90,7 @@ export default function Pedido({ params }: { params: Promise<{ slug: string; id:
   const { slug, id } = use(params);
   const [d, setD] = useState<any>(null);
   useMenuTheme(d?.restaurant?.menu_theme);
+  useBigText();
   const [err, setErr] = useState("");
   const [copied, setCopied] = useState(false);
   const lastStatus = useRef("");
@@ -162,12 +163,12 @@ export default function Pedido({ params }: { params: Promise<{ slug: string; id:
 
   return (
     <main className="mx-auto min-h-dvh max-w-md bg-white px-5 pb-10 pt-8" style={{ ["--accent-light" as any]: color, ["--accent-dark" as any]: readableOnDark(color) }}>
-      <p className="text-[13.5px] font-semibold text-black/55">
+      <p className="fs-13.5 font-semibold text-black/55">
         {r.name} · {ch === "mesa" ? `Mesa ${o.table_label}` : o.pickup ? "Retirada no local" : "Entrega"}
       </p>
       <div className="mt-1 flex items-baseline justify-between gap-3">
-        <h1 className="text-[15px] font-bold text-black/70">Pedido #{o.number}</h1>
-        <span className="tnum text-[13.5px] text-black/60">enviado às {hhmm(o.created_at)}</span>
+        <h1 className="fs-15 font-bold text-black/70">Pedido #{o.number}</h1>
+        <span className="tnum fs-13.5 text-black/60">enviado às {hhmm(o.created_at)}</span>
       </div>
 
       <section aria-live="polite" className="mt-5">
@@ -177,10 +178,10 @@ export default function Pedido({ params }: { params: Promise<{ slug: string; id:
         >
           <Icon name={cancelled ? "close" : done ? "check" : o.status === "saiu" ? "bike" : "clock"} size={28} stroke={2} />
         </span>
-        <h2 className="mt-4 text-[28px] font-extrabold leading-[1.1]">{h[ch]}</h2>
-        {h.sub[ch] && <p className="mt-2 text-[15.5px] leading-relaxed text-black/65">{h.sub[ch]}</p>}
+        <h2 className="mt-4 fs-28 font-extrabold leading-[1.1]">{h[ch]}</h2>
+        {h.sub[ch] && <p className="mt-2 fs-15.5 leading-relaxed text-black/65">{h.sub[ch]}</p>}
         {eta && !cancelled && (
-          <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#efefeb] px-3.5 py-2 text-[14.5px]">
+          <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#efefeb] px-3.5 py-2 fs-14.5">
             <Icon name="clock" size={16} />
             <span>
               {kind === "delivery" ? "Chega" : "Fica pronto"} por volta das <b className="tnum">{hhmm(new Date(new Date(o.created_at).getTime() + eta.minutes * 60000).toISOString())}</b>
@@ -203,7 +204,7 @@ export default function Pedido({ params }: { params: Promise<{ slug: string; id:
                 >
                   {i < current || done ? <Icon name="check" size={13} stroke={3} /> : i === current ? <span className="h-2 w-2 animate-pulse rounded-full bg-white" /> : null}
                 </span>
-                <span className={`mt-2 text-[12.5px] font-semibold ${reached ? "text-ink" : "text-black/60"}`}>{s.label}</span>
+                <span className={`mt-2 fs-12.5 font-semibold ${reached ? "text-ink" : "text-black/60"}`}>{s.label}</span>
               </li>
             );
           })}
@@ -211,7 +212,7 @@ export default function Pedido({ params }: { params: Promise<{ slug: string; id:
       )}
 
       {err === "sem-conexao" && (
-        <p role="status" className="mt-5 flex gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-[14px] text-amber-950">
+        <p role="status" className="mt-5 flex gap-2 rounded-xl bg-amber-50 px-3 py-2.5 fs-14 text-amber-950">
           <Icon name="alert" size={18} className="mt-0.5" />
           Sem conexão agora. Assim que voltar, esta tela se atualiza sozinha.
         </p>
@@ -221,17 +222,17 @@ export default function Pedido({ params }: { params: Promise<{ slug: string; id:
         <section className="mt-7 flex gap-3 rounded-2xl bg-[#efefeb] p-4">
           <Icon name="pin" size={20} className="mt-0.5 shrink-0" />
           <div className="min-w-0">
-            <h3 className="text-[16px] font-bold">Onde buscar</h3>
-            <p className="mt-0.5 text-[14.5px] text-black/70">{r.address}</p>
-            <a className="mt-1.5 inline-block text-[14px] font-semibold underline underline-offset-2" style={{ color: "var(--accent-ink)" }} href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${r.name} ${r.address}`)}`} target="_blank" rel="noopener">Abrir no mapa</a>
+            <h3 className="fs-16 font-bold">Onde buscar</h3>
+            <p className="mt-0.5 fs-14.5 text-black/70">{r.address}</p>
+            <a className="mt-1.5 inline-block fs-14 font-semibold underline underline-offset-2" style={{ color: "var(--accent-ink)" }} href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${r.name} ${r.address}`)}`} target="_blank" rel="noopener">Abrir no mapa</a>
           </div>
         </section>
       )}
 
       {o.payment === "pix" && r.pix_key && !cancelled && (
         <section className="mt-7 rounded-2xl bg-[#efefeb] p-4">
-          <h3 className="text-[16px] font-bold">Pague com Pix</h3>
-          <p className="mt-1 text-[14px] text-black/65">
+          <h3 className="fs-16 font-bold">Pague com Pix</h3>
+          <p className="mt-1 fs-14 text-black/65">
             {r.pix_code ? (
               <>Copie o código e cole no app do seu banco em <b>Pix copia e cola</b>. O valor de <b className="tnum text-ink">{brl(o.total_cents)}</b> já vem preenchido{r.pix_name ? <> para <b className="text-ink">{r.pix_name}</b></> : null}.</>
             ) : (
@@ -240,8 +241,8 @@ export default function Pedido({ params }: { params: Promise<{ slug: string; id:
           </p>
           {r.pix_code && <PixQr code={r.pix_code} />}
           <div className="mt-3 flex items-center gap-2 rounded-xl bg-white p-2 pl-3.5 ring-1 ring-black/10">
-            <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-black/70">{r.pix_code || r.pix_key}</span>
-            <button onClick={copyPix} className="btn-dark h-10 shrink-0 px-3.5 text-[14px]">
+            <span className="min-w-0 flex-1 truncate font-mono fs-13 text-black/70">{r.pix_code || r.pix_key}</span>
+            <button onClick={copyPix} className="btn-dark h-10 shrink-0 px-3.5 fs-14">
               <Icon name={copied ? "check" : "copy"} size={16} />
               {copied ? "Copiado" : r.pix_code ? "Copiar código" : "Copiar"}
             </button>
@@ -250,37 +251,55 @@ export default function Pedido({ params }: { params: Promise<{ slug: string; id:
       )}
 
       <section className="mt-7">
-        <h3 className="text-[16px] font-bold">Seu pedido</h3>
-        <ul className="mt-2 divide-y divide-line text-[15px]">
+        <h3 className="fs-16 font-bold">Seu pedido</h3>
+        <ul className="mt-2 divide-y divide-line fs-15">
           {o.items.map((it: any, i: number) => (
             <li key={i} className="flex justify-between gap-3 py-2.5">
               <span>
                 <b className="tnum">{it.qty}x</b> {it.name}
-                {it.notes ? <span className="block text-[13.5px] text-black/55">{it.notes}</span> : null}
+                {it.notes ? <span className="block fs-13.5 text-black/55">{it.notes}</span> : null}
               </span>
               <span className="tnum shrink-0">{brl(it.price_cents * it.qty)}</span>
             </li>
           ))}
         </ul>
-        <div className="mt-1 space-y-1.5 border-t border-line pt-3 text-[15px]">
+        <div className="mt-1 space-y-1.5 border-t border-line pt-3 fs-15">
           {ch === "delivery" && (
             <div className="flex justify-between text-black/65"><span>Entrega</span><span className="tnum">{o.delivery_fee_cents ? brl(o.delivery_fee_cents) : "Grátis"}</span></div>
           )}
-          <div className="flex justify-between font-display text-[19px] font-bold"><span>Total</span><span className="tnum">{brl(o.total_cents)}</span></div>
+          {o.discount_cents > 0 && (
+            <div className="flex justify-between text-emerald-800"><span>Cupom {o.coupon_code}</span><span className="tnum">-{brl(o.discount_cents)}</span></div>
+          )}
+          <div className="flex justify-between font-display fs-19 font-bold"><span>Total</span><span className="tnum">{brl(o.total_cents)}</span></div>
           {o.payment && (
-            <p className="text-[14px] text-black/60">
+            <p className="fs-14 text-black/60">
               Pagamento: {PAYMENT_LABEL[o.payment] ?? o.payment}
               {o.payment === "dinheiro" && o.change_for_cents > 0 ? ` (troco para ${brl(o.change_for_cents)})` : ""}
             </p>
           )}
-          {ch === "mesa" && <p className="text-[14px] text-black/60">Você paga ao fechar a conta, pelo celular ou com a equipe.</p>}
+          {ch === "mesa" && <p className="fs-14 text-black/60">Você paga ao fechar a conta, pelo celular ou com a equipe.</p>}
         </div>
       </section>
 
+      {d.after?.length > 0 && (
+        <section className="mt-7 rounded-2xl bg-[#efefeb] p-4" aria-label="Sobremesas">
+          <h3 className="fs-16 font-bold">Que tal uma sobremesa?</h3>
+          <div className="mt-3 space-y-2">
+            {d.after.map((x: any) => (
+              <Link key={x.id} href={`${back}${back.includes("?") ? "&" : "?"}prato=${x.id}`} className="flex items-center gap-3 rounded-xl bg-white p-2 pr-3.5">
+                {x.image ? <img src={x.image} alt="" className="h-14 w-14 shrink-0 rounded-lg object-cover" /> : <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-black/[0.05]"><Icon name="cake" size={22} /></span>}
+                <span className="fs-15 min-w-0 flex-1 font-semibold">{x.name}</span>
+                <span className="fs-14.5 tnum shrink-0 font-bold">{brl(x.price_cents)}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {loyalty && (
         <section className="mt-7 rounded-2xl p-4 ring-1 ring-black/10" aria-label="Cartão fidelidade">
-          <h3 className="text-[16px] font-bold">{loyalty.ready ? "Cartão completo! Seu prêmio está liberado" : "Cartão fidelidade"}</h3>
-          <p className="mt-1 text-[14px] text-black/60">
+          <h3 className="fs-16 font-bold">{loyalty.ready ? "Cartão completo! Seu prêmio está liberado" : "Cartão fidelidade"}</h3>
+          <p className="mt-1 fs-14 text-black/60">
             {loyalty.ready ? `Peça à equipe: ${loyalty.reward}.` : `Este pedido vira selo quando for entregue. Com ${loyalty.goal} selos você ganha ${loyalty.reward}.`}
           </p>
           <Stamps n={loyalty.stamps} goal={loyalty.goal} color={color} />
@@ -305,13 +324,13 @@ export default function Pedido({ params }: { params: Promise<{ slug: string; id:
               save(`gia:${slug}:cart`, lines);
               window.location.href = `${back}${back.includes("?") ? "&" : "?"}sacola=1`;
             }}
-            className="btn h-[52px] w-full text-[16px] text-white"
+            className="btn h-[52px] w-full fs-16 text-white"
             style={{ background: color }}
           >
             <Icon name="bag" size={19} /> Pedir de novo
           </button>
         ) : null}
-        <Link href={back} className={done || cancelled ? "btn-ghost h-12" : "btn h-[52px] w-full text-[16px] text-white"} style={done || cancelled ? undefined : { background: color }}>
+        <Link href={back} className={done || cancelled ? "btn-ghost h-12" : "btn h-[52px] w-full fs-16 text-white"} style={done || cancelled ? undefined : { background: color }}>
           {done || cancelled ? "Ver o cardápio" : "Pedir mais alguma coisa"}
         </Link>
         {ch === "mesa" && o.table_label && !cancelled && (
@@ -325,7 +344,7 @@ export default function Pedido({ params }: { params: Promise<{ slug: string; id:
           </a>
         )}
       </div>
-      {!done && !cancelled && <p className="mt-5 text-center text-[12.5px] text-black/60">Esta tela se atualiza sozinha. Pode deixar aberta.</p>}
+      {!done && !cancelled && <p className="mt-5 text-center fs-12.5 text-black/60">Esta tela se atualiza sozinha. Pode deixar aberta.</p>}
     </main>
   );
 }

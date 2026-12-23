@@ -8,8 +8,7 @@ import { usePainel } from "../ctx";
 import Icon from "@/components/Icon";
 import { Confirm, Notice } from "../ui";
 
-// O dono não cria mais o 3D sozinho (sem escâner, modelo pronto ou IA): a equipe faz e publica.
-const OWNER_CREATES_3D = false;
+// O dono não cria o 3D sozinho: ele pede, e a equipe envia e publica (área da equipe).
 const CONTATO_3D = "5542991049172";
 
 const DishViewer = dynamic(() => import("@/components/DishViewer"), { ssr: false });
@@ -27,10 +26,11 @@ type ModelInfo = {
   warning?: string;
 };
 
-export default function ModelStudio({ itemId, itemName, image, onChanged }: { itemId: string; itemName: string; image?: string; onChanged?: () => void }) {
+export default function ModelStudio({ itemId, itemName, image, onChanged, team = false, slug }: { itemId: string; itemName: string; image?: string; onChanged?: () => void; team?: boolean; slug?: string }) {
+  const OWNER_CREATES_3D = team; // só a equipe envia e troca o 3D
   const [info, setInfo] = useState<ModelInfo | null>(null);
   // pizza, açaí e marmita: começa no modelo pronto (não precisa escanear)
-  const [mode, setMode] = useState<"escanear" | "pronto" | "ia" | "arquivo">(() => (guessTemplate(itemName) ? "pronto" : "escanear"));
+  const [mode, setMode] = useState<"escanear" | "pronto" | "ia" | "arquivo">(() => (team ? "arquivo" : guessTemplate(itemName) ? "pronto" : "escanear"));
   const [scan, setScan] = useState<{ url: string; qr: string; base: string | null } | null>(null);
   const [rescan, setRescan] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
@@ -189,9 +189,9 @@ export default function ModelStudio({ itemId, itemName, image, onChanged }: { it
 
   useEffect(() => {
     if (!info?.model_published) return setQr("");
-    const url = `${window.location.origin}/r/${restaurant.slug}?prato=${itemId}`;
+    const url = `${window.location.origin}/r/${(slug ?? restaurant.slug)}?prato=${itemId}`;
     QRCode.toString(url, { type: "svg", margin: 1, width: 140 }).then(setQr).catch(() => {});
-  }, [info?.model_published, restaurant.slug, itemId]);
+  }, [info?.model_published, (slug ?? restaurant.slug), itemId]);
 
   if (!info)
     return (
@@ -204,7 +204,7 @@ export default function ModelStudio({ itemId, itemName, image, onChanged }: { it
   const widthOk = Number(width.replace(",", ".")) >= 3 && Number(width.replace(",", ".")) <= 150;
   const has3d = (st === "revisar" || st === "pronto") && !!info.model_glb_url;
   const modes = [
-    { id: "escanear" as const, label: "Escanear", icon: "video" },
+    ...(team ? [] : [{ id: "escanear" as const, label: "Escanear", icon: "video" }]),
     { id: "pronto" as const, label: "Modelo pronto", icon: "cube" },
     ...(info.meshyEnabled ? [{ id: "ia" as const, label: "IA por fotos", icon: "sparkle" }] : []),
     { id: "arquivo" as const, label: "Arquivo 3D", icon: "upload" },
@@ -293,8 +293,8 @@ export default function ModelStudio({ itemId, itemName, image, onChanged }: { it
 
           <div className="flex flex-wrap gap-2">
             {OWNER_CREATES_3D && !rescan && (
-              <button type="button" disabled={!!busy} onClick={() => { setRescan(true); setMode("escanear"); }} className="btn-ghost">
-                <Icon name="video" size={17} /> Escanear de novo
+              <button type="button" disabled={!!busy} onClick={() => { setRescan(true); setMode("arquivo"); }} className="btn-ghost">
+                <Icon name="refresh" size={17} /> Trocar o 3D
               </button>
             )}
             <button type="button" disabled={!!busy} onClick={() => setAskRemove(true)} className="btn-ghost text-red-700">
@@ -310,7 +310,7 @@ export default function ModelStudio({ itemId, itemName, image, onChanged }: { it
           <p className="mt-1 text-[14px] text-black/65">
             O cardápio 3D é contratado à parte. A gente modela o {itemName} sob medida, com o tamanho e as cores de verdade, e publica aqui. Você não precisa fotografar nem escanear nada.
           </p>
-          <a href={`https://wa.me/${CONTATO_3D}?text=${encodeURIComponent(`Olá! Quero o cardápio 3D para o ${restaurant.name}. Prato: ${itemName}.`)}`} target="_blank" rel="noopener" className="btn-primary mt-3 h-11">
+          <a href={`https://wa.me/${CONTATO_3D}?text=${encodeURIComponent(`Olá! Quero o cardápio 3D para o ${restaurant.name}. Prato: ${itemName}.`)}`} onClick={() => { api(`/api/painel/items/${itemId}/pedir3d`, { method: "POST" }).catch(() => {}); }} target="_blank" rel="noopener" className="btn-primary mt-3 h-11">
             <Icon name="cube" size={17} /> Pedir o 3D deste prato
           </a>
         </div>
