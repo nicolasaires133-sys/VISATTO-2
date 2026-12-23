@@ -63,6 +63,10 @@ export type MenuItem = {
   caption?: string;
   /** "auto": foto ou, sem foto, um desenho do prato; "none": o dono prefere sem foto */
   photo_mode?: "auto" | "none";
+  /** quantidade de hoje (null: não controla) */
+  stock?: number | null;
+  /** quantos restam, quando está acabando */
+  left?: number | null;
 };
 
 /** nenhum → gerando (IA) → processando → revisar (dono confere) → pronto | erro */

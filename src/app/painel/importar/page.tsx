@@ -3,6 +3,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, resizeImage } from "@/lib/client";
 import { brl } from "@/lib/format";
+import { readMenuText } from "@/lib/lerCardapio";
+import { PageHead } from "../ui";
 import { usePainel } from "../ctx";
 import Icon from "@/components/Icon";
 
@@ -11,6 +13,8 @@ type Imported = { categories: { name: string; items: { name: string; description
 export default function Importar() {
   const router = useRouter();
   const { aiEnabled } = usePainel();
+  const [mode, setMode] = useState<"texto" | "foto">("texto");
+  const [text, setText] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -21,6 +25,23 @@ export default function Importar() {
     const next = [...photos];
     for (const f of Array.from(files).slice(0, 4 - photos.length)) next.push(await resizeImage(f, 1600, 0.85));
     setPhotos(next);
+  }
+
+  function readText(t = text) {
+    setErr("");
+    const m = readMenuText(t);
+    if (!m.categories.length) return setErr("Não encontramos pratos com preço nesse texto. Coloque um prato por linha, com o preço no fim, como no exemplo.");
+    setPreview(m);
+  }
+  async function readFile(f?: File) {
+    if (!f) return;
+    if (/\.(xlsx?|ods|pdf|docx?)$/i.test(f.name)) return setErr("Esse tipo de arquivo ainda não dá para ler direto. Na planilha, use Arquivo, Salvar como, CSV. Ou copie a lista e cole aqui.");
+    if (f.size > 1_000_000) return setErr("Arquivo grande demais. Envie até 1 MB.");
+    const buf = await f.arrayBuffer();
+    let t = new TextDecoder("utf-8").decode(buf);
+    if (t.includes("\uFFFD")) t = new TextDecoder("windows-1252").decode(buf); // CSV do Excel em português
+    setText(t);
+    readText(t);
   }
 
   async function read() {
@@ -68,18 +89,34 @@ export default function Importar() {
 
   return (
     <div className="max-w-3xl">
-      <h1 className="text-[28px] font-extrabold leading-tight">Importar cardápio por foto</h1>
-      <p className="mt-0.5 text-[14px] text-black/55">Tire até 4 fotos do seu cardápio impresso (ou prints do iFood). A IA lê tudo e monta as categorias.</p>
-
-      {!aiEnabled && (
-        <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
-          A leitura por foto ainda não está disponível na sua conta. Enquanto isso, cadastre os pratos em Cardápio, um por um.
-        </p>
+      <PageHead title="Importar cardápio" sub="Cole a sua lista de pratos e o cardápio se monta sozinho. Você confere tudo antes de salvar." />
+      {aiEnabled && !preview && (
+        <div className="mt-5 inline-flex rounded-xl bg-black/[0.05] p-1 text-[14px] font-semibold" role="tablist" aria-label="De onde vem o cardápio">
+          {([["texto", "Texto ou planilha"], ["foto", "Foto do cardápio"]] as const).map(([k, l]) => (
+            <button key={k} role="tab" aria-selected={mode === k} onClick={() => { setMode(k); setErr(""); }} className={`rounded-lg px-3.5 py-2 ${mode === k ? "bg-white shadow-sm" : "text-black/60"}`}>{l}</button>
+          ))}
+        </div>
       )}
 
-      {!preview && (
+      {!preview && mode === "texto" && (
+        <div className="card mt-5 p-5">
+          <label className="label" htmlFor="imp-texto">Lista de pratos</label>
+          <textarea id="imp-texto" className="input min-h-64 font-mono text-[14px] leading-relaxed" value={text} onChange={(e) => setText(e.target.value)} placeholder={"PIZZAS\nCalabresa - calabresa, cebola e orégano - 45,90\nMargherita ........ R$ 42,00\n\nBEBIDAS\nCoca-Cola lata 6,00"} />
+          <p className="mt-2 text-[13.5px] text-black/60">Um prato por linha, com o preço no fim. Uma linha sem preço vira categoria, ou a descrição do prato de cima.</p>
+          {err && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-[14px] text-red-800">{err}</p>}
+          <div className="mt-4 flex flex-wrap gap-2.5">
+            <button onClick={() => readText()} disabled={!text.trim()} className="btn-primary h-12 px-6 disabled:opacity-50">Montar cardápio</button>
+            <label className="btn-ghost h-12 cursor-pointer px-4 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2">
+              <Icon name="upload" size={17} /> Enviar planilha (CSV)
+              <input type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" className="sr-only" onChange={(e) => { readFile(e.target.files?.[0]); e.target.value = ""; }} />
+            </label>
+          </div>
+        </div>
+      )}
+
+      {!preview && mode === "foto" && (
         <>
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Até 4 fotos do cardápio impresso">
             {photos.map((p, i) => (
               <div key={i} className="relative">
                 <img src={p} alt="" className="aspect-[3/4] w-full rounded-xl object-cover ring-1 ring-black/10" />

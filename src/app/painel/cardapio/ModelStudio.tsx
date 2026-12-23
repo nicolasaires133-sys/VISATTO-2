@@ -42,7 +42,7 @@ export default function ModelStudio({ itemId, itemName, image, onChanged, team =
   const [usdzState, setUsdzState] = useState<"" | "gerando" | "erro">("");
   const [newWidth, setNewWidth] = useState("");
   const usdzFor = useRef("");
-  const { restaurant } = usePainel();
+  const { restaurant, support } = usePainel();
   const [qr, setQr] = useState("");
   const [askRemove, setAskRemove] = useState(false);
   const [onPhone, setOnPhone] = useState(false);
@@ -310,7 +310,7 @@ export default function ModelStudio({ itemId, itemName, image, onChanged, team =
           <p className="mt-1 text-[14px] text-black/65">
             O cardápio 3D é contratado à parte. A gente modela o {itemName} sob medida, com o tamanho e as cores de verdade, e publica aqui. Você não precisa fotografar nem escanear nada.
           </p>
-          <a href={`https://wa.me/${CONTATO_3D}?text=${encodeURIComponent(`Olá! Quero o cardápio 3D para o ${restaurant.name}. Prato: ${itemName}.`)}`} onClick={() => { api(`/api/painel/items/${itemId}/pedir3d`, { method: "POST" }).catch(() => {}); }} target="_blank" rel="noopener" className="btn-primary mt-3 h-11">
+          <a href={`https://wa.me/${support?.whatsapp || CONTATO_3D}?text=${encodeURIComponent(`Olá! Quero o cardápio 3D para o ${restaurant.name}. Prato: ${itemName}.`)}`} onClick={() => { api(`/api/painel/items/${itemId}/pedir3d`, { method: "POST" }).catch(() => {}); }} target="_blank" rel="noopener" className="btn-primary mt-3 h-11">
             <Icon name="cube" size={17} /> Pedir o 3D deste prato
           </a>
         </div>

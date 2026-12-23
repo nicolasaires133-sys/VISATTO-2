@@ -56,6 +56,34 @@ export async function createSession(restaurantId: string) {
 export async function clearSession() {
   const jar = await cookies();
   jar.delete(COOKIE);
+  jar.delete(CREW_COOKIE);
+}
+
+// ---- equipe do restaurante: entra por um link, sem e-mail nem senha do dono ----
+const CREW_COOKIE = "gia_equipe";
+export type Role = "cozinha" | "garcom" | "caixa";
+export type Member = { id: string; name: string; role: Role; restaurantId: string };
+
+export async function createCrewSession(m: { id: string; version: number }) {
+  const token = await new SignJWT({ crew: m.id, v: m.version }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("180d").sign(await secret());
+  (await cookies()).set(CREW_COOKIE, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 180 });
+}
+
+export async function currentMember(): Promise<Member | null> {
+  const token = (await cookies()).get(CREW_COOKIE)?.value;
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, await secret());
+    if (typeof payload.crew !== "string") return null;
+    const db = await getDB();
+    const [m] = await db.query(`SELECT id, name, role, version, restaurant_id, (last_seen_at IS NULL OR last_seen_at < NOW() - INTERVAL '5 minutes') AS stale FROM staff WHERE id=$1 AND active`, [payload.crew]);
+    // acesso bloqueado pelo dono ou link novo: o aparelho antigo sai na hora
+    if (!m || m.version !== payload.v) return null;
+    if (m.stale) await db.query(`UPDATE staff SET last_seen_at=NOW() WHERE id=$1`, [m.id]);
+    return { id: m.id, name: m.name, role: m.role, restaurantId: m.restaurant_id };
+  } catch {
+    return null;
+  }
 }
 
 export async function getRestaurantId(): Promise<string | null> {
@@ -95,11 +123,14 @@ export function passwordProblem(pw: string, email = ""): string {
 /** Para rotas do painel: devolve o restaurante logado ou null. */
 export async function currentRestaurant() {
   const rid = await getRestaurantId();
-  if (!rid) return null;
+  return rid ? restaurantRow(rid) : null;
+}
+
+export async function restaurantRow(rid: string) {
   const db = await getDB();
   const rows = await db.query(
     `SELECT id, slug, name, email, whatsapp, address, primary_color, delivery_enabled, dine_in_enabled,
-            delivery_fee_cents, min_order_cents, ai_name, ai_tone, ai_instructions, plan, trial_ends_at,
+            delivery_fee_cents, min_order_cents, ai_name, ai_tone, ai_instructions, plan, trial_ends_at, paid_until,
             accepting_orders, pix_key, google_review_url, languages, ai_preset, service_pct, loyalty, hours,
             logo_url, cover_url, pickup_enabled, pickup_eta, delivery_eta, delivery_mode, delivery_zones, free_delivery_cents, pix_name, pix_city, pay_methods, menu_theme
        FROM restaurants WHERE id = $1`,

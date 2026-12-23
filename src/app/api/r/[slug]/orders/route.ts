@@ -7,6 +7,7 @@
 import { getDB, newId } from "@/lib/db";
 import { ok, fail, toCents } from "@/lib/http";
 import { loadMenu, restaurantBySlug } from "@/lib/menu";
+import { isLocked } from "@/lib/empresa";
 import { allow, clientIp } from "@/lib/limit";
 import { priceWith } from "@/lib/options";
 import { cleanCode, couponDiscount } from "@/lib/coupons";
@@ -14,6 +15,7 @@ import { couponProblem, findCoupon, type CouponRow } from "@/lib/couponCheck";
 import { addressProblem, deliveryQuote, formatAddress, readAddress, readMode, readPayMethods } from "@/lib/delivery";
 
 const brl = (c: number) => `R$ ${(c / 100).toFixed(2).replace(".", ",")}`;
+const fewLeft = (name: string, n: number) => (n > 0 ? `Só ${n === 1 ? "resta 1" : `restam ${n}`} de ${name}. Diminua a quantidade para continuar.` : `${name} acabou de esgotar. Tire da sacola para continuar.`);
 type Line = { item: any; qty: number; notes: string; viaAi: boolean; viaSuggest: boolean; opts?: any; unit: number; summary: string };
 
 async function existing(restaurantId: string, key: string) {
@@ -35,7 +37,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   const again = await existing(r.id, clientKey);
   if (again) return ok({ ...again, repeated: true });
 
-  if (r.accepting_orders === false) return fail("O restaurante não está recebendo pedidos pelo celular agora. Chame um atendente.");
+  if (r.accepting_orders === false || (await isLocked(r))) return fail("O restaurante não está recebendo pedidos pelo celular agora. Chame um atendente.");
   {
     const { readHours, openState } = await import("@/lib/hours");
     const st = openState(readHours(r.hours));
@@ -102,6 +104,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   if (!lines.length) return fail("Seu carrinho está vazio.");
   const unavailable = lines.filter((l) => !l.item.available);
   if (unavailable.length) return fail(`Esgotado no momento: ${[...new Set(unavailable.map((l) => l.item.name))].join(", ")}. Tire da sacola para continuar.`, 409, { code: "sold_out" });
+  // prato com quantidade contada: soma as linhas do mesmo prato
+  const counted = new Map<string, { name: string; qty: number; stock: number }>();
+  for (const l of lines)
+    if (l.item.stock != null) counted.set(l.item.id, { name: l.item.name, stock: l.item.stock, qty: (counted.get(l.item.id)?.qty ?? 0) + l.qty });
+  for (const c of counted.values()) if (c.qty > c.stock) return fail(fewLeft(c.name, c.stock), 409, { code: "sold_out" });
   const now = new Date();
   for (const l of lines) {
     const p = priceWith(l.item, l.opts, now);
@@ -158,6 +165,14 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
       const why = await couponProblem(t as any, r.id, fresh, { subtotal, phone, pickup });
       if (why) throw Object.assign(new Error("cupom"), { couponWhy: why });
     }
+    // baixa na quantidade de hoje: a última porção nunca é vendida duas vezes
+    for (const [itemId, c] of counted) {
+      const done = await t.query(`UPDATE items SET stock = stock - $3 WHERE id=$1 AND restaurant_id=$2 AND (stock IS NULL OR stock >= $3) RETURNING id`, [itemId, r.id, c.qty]);
+      if (!done.length) {
+        const [left] = await t.query<{ stock: number }>(`SELECT stock FROM items WHERE id=$1`, [itemId]);
+        throw Object.assign(new Error("estoque"), { stockWhy: fewLeft(c.name, left?.stock ?? 0) });
+      }
+    }
     const [{ n }] = await t.query<{ n: number }>(`SELECT COALESCE(MAX(number),0)::int + 1 AS n FROM orders WHERE restaurant_id=$1`, [r.id]);
     await t.query(
       `INSERT INTO orders (id, restaurant_id, number, channel, table_label, customer_name, customer_phone, address, notes,
@@ -177,6 +192,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     await t.query(`INSERT INTO order_items (id, order_id, item_id, name, price_cents, qty, notes, via_ai, via_suggestion, options) VALUES ${rows.join(",")}`, values);
     return { id, number: n, repeated: false };
   }).catch(async (e: any) => {
+    if (e?.stockWhy) return { stockWhy: String(e.stockWhy) };
     if (e?.couponWhy) return { couponWhy: String(e.couponWhy) };
     // corrida rara entre duas instâncias com a mesma chave: devolve o pedido que ganhou
     if (clientKey && (e?.code === "23505" || /duplicate key|unique/i.test(String(e?.message)))) {
@@ -186,6 +202,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     console.error("[pedido] falhou ao gravar", e);
     return null;
   });
+  if (saved && "stockWhy" in saved) return fail(String(saved.stockWhy), 409, { code: "sold_out" });
   if (saved && "couponWhy" in saved) return fail(String(saved.couponWhy), 409, { code: "coupon_invalid" });
   if (!saved) return fail("Não conseguimos registrar o pedido agora. Nada foi cobrado. Tente enviar de novo.", 503);
   return ok({ id: saved.id, number: saved.number, total, fee, repeated: saved.repeated || undefined });

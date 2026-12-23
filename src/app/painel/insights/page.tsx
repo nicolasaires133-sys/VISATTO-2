@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { ComoUsar } from "../ajuda-ui";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
@@ -85,7 +86,13 @@ export default function Insights() {
         </div>
       )}
 
-      <Engineering e={d.engineering} />
+      {d.engineering ? <Engineering e={d.engineering} /> : (
+        <section className="card mt-6 p-5">
+          <h2 className="text-[17px] font-bold">Lucro de cada prato</h2>
+          <p className="mt-1 text-[14.5px] text-black/60">Mostra o que destacar, onde subir o preço e o que rever. Faz parte do plano Profissional.</p>
+          <Link href="/painel/assinatura" className="btn-dark mt-4 h-10 px-4">Ver planos</Link>
+        </section>
+      )}
 
       <ArCard a={d.arStats} items={d.arItems} />
 

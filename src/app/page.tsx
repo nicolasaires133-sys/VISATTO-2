@@ -13,6 +13,8 @@ import ScanScene from "./home/ScanScene";
 import Story, { type StoryStep } from "./home/Story";
 import PanelShowcase from "./home/PanelShowcase";
 import FinalDish from "./home/FinalDish";
+import Contato from "./home/Contato";
+import { PLANS } from "@/lib/plans";
 
 const story: StoryStep[] = [
   {
@@ -52,15 +54,18 @@ const groups = [
       ["Sugestões na hora certa", "“Combina com” ao adicionar e antes de enviar o pedido."],
       ["Destaques por horário", "Almoço mostra o executivo; a noite, as pizzas e o vinho."],
       ["Cartão fidelidade", "Um selo por pedido. O prêmio é você quem escolhe."],
+      ["Cupons de desconto", "Para a entrega e a retirada, com validade e limite de usos."],
       ["Avaliações no Google", "Todo cliente recebe o convite depois de comer."],
     ],
   },
   {
     t: "Atender melhor",
     items: [
-      ["Pedidos ao vivo com som", "Mesa e entrega na mesma tela, com comanda para imprimir."],
+      ["Pedidos ao vivo com som", "Mesa e entrega na mesma tela, e a comanda sai sozinha na impressora."],
+      ["Acesso para cada função", "Garçom, cozinha e caixa entram por um link próprio. Ninguém usa a sua senha."],
       ["Chamar o garçom", "O chamado chega no painel com o número da mesa."],
       ["Previsão de preparo", "O cliente sabe quando fica pronto e para de perguntar."],
+      ["Porções contadas", "Diga quantas tem hoje. Quando acaba, o prato fica esgotado sozinho."],
       ["Busca que entende", "“Refri” acha a Coca; “lazanha” acha a lasanha."],
     ],
   },
@@ -69,6 +74,7 @@ const groups = [
     items: [
       ["Conta da mesa e Pix", "O dinheiro cai direto na sua conta, sem comissão."],
       ["Lucro de cada prato", "O que destacar, onde subir o preço e o que rever."],
+      ["Cardápio em papel", "A folha A4 sai pronta, com os preços de agora."],
       ["QR code de cada mesa", "Pronto para imprimir, com o número já marcado."],
       ["Painel no seu celular", "Instala como app, sem loja, e funciona no caixa."],
     ],
@@ -76,12 +82,15 @@ const groups = [
 ];
 
 const plans = [
-  { n: "Essencial", p: "149", sub: "Para começar com o cardápio e os pedidos.", d: ["Cardápio digital ilimitado", "Pedidos na mesa e na entrega", "Conta da mesa com Pix", "QR code de cada mesa"] },
-  { n: "Profissional", p: "299", sub: "Para vender mais com fidelidade.", d: ["Tudo do Essencial", "Cartão fidelidade", "Lucro de cada prato", "Avaliações no Google"], hl: true },
-  { n: "Cardápio 3D", p: "", sub: "Contratado à parte, para cada estabelecimento.", d: ["Pratos modelados em 3D pela nossa equipe", "Tamanho e cores de verdade", "Botão Ver na mesa para o cliente", "Orçamento pelo número de pratos"] },
+  ...(["essencial", "profissional"] as const).map((id) => ({ n: PLANS[id].name, p: String(PLANS[id].cents / 100), sub: PLANS[id].sub, d: PLANS[id].features, hl: id === "profissional" })),
+  { n: "Cardápio 3D", p: "", sub: "Contratado à parte, para cada estabelecimento.", d: ["Pratos modelados em 3D pela nossa equipe", "Tamanho e cores de verdade", "Botão Ver na mesa para o cliente", "Orçamento pelo número de pratos"], hl: false },
 ];
 
 const faq = [
+  { q: "Quanto tempo leva para montar o cardápio?", a: "Cole a sua lista de pratos com os preços, do WhatsApp, do Word ou de uma planilha, e o cardápio se monta sozinho. Você confere, põe as fotos e imprime os QR codes." },
+  { q: "O que acontece depois dos 7 dias?", a: "Você escolhe um plano e paga por Pix, mês a mês, dentro do painel. Nada é cobrado sozinho e não pedimos cartão. Se decidir não assinar, os pedidos pelo celular podem ser pausados, e o seu cardápio não é apagado." },
+  { q: "E o cliente que não quer usar o celular?", a: "Ele pede para o garçom, que lança o pedido pelo próprio celular, na mesa certa. O cardápio também sai em papel, pronto para imprimir, e tem a opção de letras maiores na tela." },
+  { q: "Preciso passar a minha senha para a equipe?", a: "Não. Cada pessoa entra por um link próprio e vê só o que a função dela precisa. A cozinha, por exemplo, não vê valores nem dados de clientes. Se alguém sair, você bloqueia na hora." },
   { q: "O cliente precisa baixar algum aplicativo?", a: "Não. Ele aponta a câmera para o QR da mesa e o cardápio abre no navegador. O prato em 3D na mesa também funciona direto no navegador, no iPhone e no Android." },
   { q: "Quem faz os pratos em 3D?", a: "A nossa equipe. O cardápio 3D é contratado à parte, para cada estabelecimento: você escolhe os pratos, a gente modela cada um sob medida e publica no seu cardápio. Você não precisa fotografar nem escanear nada." },
   { q: "Como recebo o Pix da conta da mesa?", a: "Você coloca a sua chave Pix nas configurações. O cliente gera um Pix com o valor certo e o dinheiro cai direto na sua conta, sem passar pelo Visatto e sem comissão. Você confere no seu banco e fecha a mesa no painel." },
@@ -174,7 +183,7 @@ export default function Home() {
           <div className="mt-12 grid gap-5 md:grid-cols-3">
             {plans.map((pl) => (
               <div key={pl.n} className={`relative flex flex-col rounded-[26px] p-7 ${pl.hl ? "cine-card-hl" : "cine-card"}`}>
-                {pl.hl && <span className="absolute -top-3 left-7 rounded-full bg-[#cf4520] px-3 py-1 text-[12.5px] font-bold text-white">O mais escolhido</span>}
+                {pl.hl && <span className="absolute -top-3 left-7 rounded-full bg-[#cf4520] px-3 py-1 text-[12.5px] font-bold text-white">Recomendado</span>}
                 <p className="text-[18px] font-bold">{pl.n}</p>
                 <p className="mt-1 text-[14.5px] text-white/55">{pl.sub}</p>
                 <p className="tnum mt-7 leading-none">
@@ -196,9 +205,9 @@ export default function Home() {
                     </li>
                   ))}
                 </ul>
-                <Link href="/cadastro" className={`mt-8 ${pl.hl ? "cine-btn" : "cine-btn-ghost"} w-full`}>
+                <a href={pl.p ? "/cadastro" : "#contato-3d"} className={`mt-8 ${pl.hl ? "cine-btn" : "cine-btn-ghost"} w-full`}>
                   {pl.p ? "Começar os 7 dias grátis" : "Pedir orçamento do 3D"}
-                </Link>
+                </a>
               </div>
             ))}
           </div>
@@ -229,6 +238,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <Contato />
 
       <FinalDish />
 

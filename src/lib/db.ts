@@ -281,6 +281,56 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount_cents INTEGER NOT NULL DEFA
 CREATE INDEX IF NOT EXISTS orders_coupon ON orders(restaurant_id, coupon_code) WHERE coupon_code <> '';
 ALTER TABLE items ADD COLUMN IF NOT EXISTS model_requested_at TIMESTAMPTZ;
 
+-- v14: assinatura, interessados, equipe do restaurante, quantidade de hoje e registro de falhas
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS paid_until TIMESTAMPTZ;
+CREATE TABLE IF NOT EXISTS plan_payments (
+  id TEXT PRIMARY KEY,
+  restaurant_id TEXT NOT NULL,
+  restaurant_name TEXT DEFAULT '',
+  plan TEXT NOT NULL,
+  amount_cents INTEGER NOT NULL,
+  code TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'aberto',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  informed_at TIMESTAMPTZ,
+  paid_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS plan_payments_rest ON plan_payments(restaurant_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS plan_payments_status ON plan_payments(status, created_at DESC);
+CREATE TABLE IF NOT EXISTS leads (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  restaurant TEXT DEFAULT '',
+  phone TEXT NOT NULL,
+  city TEXT DEFAULT '',
+  topic TEXT DEFAULT '',
+  message TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'novo',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS staff (
+  id TEXT PRIMARY KEY,
+  restaurant_id TEXT NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  role TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  version INTEGER NOT NULL DEFAULT 1,
+  link_hash TEXT DEFAULT '',
+  link_expires_at TIMESTAMPTZ,
+  last_seen_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS staff_rest ON staff(restaurant_id);
+CREATE INDEX IF NOT EXISTS staff_link ON staff(link_hash) WHERE link_hash <> '';
+ALTER TABLE items ADD COLUMN IF NOT EXISTS stock INTEGER;
+CREATE TABLE IF NOT EXISTS app_errors (
+  id TEXT PRIMARY KEY,
+  path TEXT DEFAULT '',
+  message TEXT DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS app_errors_at ON app_errors(created_at DESC);
+
 -- v2: número do pedido único por restaurante
 CREATE UNIQUE INDEX IF NOT EXISTS orders_rest_number ON orders(restaurant_id, number);
 `;

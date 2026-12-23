@@ -1,9 +1,11 @@
 import { readMode, offeredPayMethods, readZones } from "@/lib/delivery";
 import { getDB } from "./db";
+import { planState } from "./plans";
+import { isLocked } from "./empresa";
 import type { Category, MenuItem } from "./format";
 import { normalizeOptions, normalizePromo } from "./options";
 
-export async function loadMenu(restaurantId: string, opts: { withImages?: boolean } = {}) {
+export async function loadMenu(restaurantId: string, opts: { withImages?: boolean; raw?: boolean } = {}) {
   const db = await getDB();
   const categories = await db.query<Category>(
     `SELECT id, name, position, translations, icon FROM categories WHERE restaurant_id = $1 ORDER BY position, name`,
@@ -14,7 +16,7 @@ export async function loadMenu(restaurantId: string, opts: { withImages?: boolea
             serves, tags, available, featured, position,
             model_status, model_glb_url, model_usdz_url, model_width_cm, model_dims, model_progress,
             model_published, model_error, allergens, allergens_known, pairs, promote, substitute_id, dayparts,
-            cost_cents, translations, options, promo, caption, photo_mode
+            cost_cents, translations, options, promo, caption, photo_mode, stock
        FROM items WHERE restaurant_id = $1 ORDER BY position, name`,
     [restaurantId]
   );
@@ -41,6 +43,8 @@ export async function loadMenu(restaurantId: string, opts: { withImages?: boolea
     if (i.substitute_id && !ids.has(i.substitute_id)) i.substitute_id = "";
     i.options = normalizeOptions(i.options);
     i.promo = normalizePromo(i.promo);
+    // acabou a quantidade de hoje: esgotado para o cliente (o painel usa "raw" para não confundir com o botão do dono)
+    if (!opts.raw && i.stock != null && i.stock <= 0) i.available = false;
   }
   for (const c of categories) c.translations = json(c.translations, {});
   return { categories, items };
@@ -53,11 +57,18 @@ export async function restaurantBySlug(slug: string) {
             delivery_fee_cents, min_order_cents, ai_name, ai_tone, ai_instructions, accepting_orders, pix_key,
             google_review_url, languages, ai_preset, service_pct, loyalty, hours,
             logo_url, cover_url, pickup_enabled, pickup_eta, delivery_eta, delivery_mode, delivery_zones,
-            free_delivery_cents, pix_name, pix_city, pay_methods, menu_theme
+            free_delivery_cents, pix_name, pix_city, pay_methods, menu_theme, plan, trial_ends_at, paid_until
        FROM restaurants WHERE slug = $1`,
     [slug]
   );
-  return rows[0] ?? null;
+  const r = rows[0];
+  if (!r) return null;
+  // fidelidade e convite do Google fazem parte do Profissional (no teste, tudo fica liberado)
+  if (!planState(r).pro) {
+    r.loyalty = {};
+    r.google_review_url = "";
+  }
+  return r;
 }
 
 /** Pratos que saem juntos nos pedidos dos últimos 120 dias (guardado por 10 minutos). */
@@ -127,6 +138,8 @@ export function publicItems(items: MenuItem[], bought?: Map<string, string[]>, p
       serves: i.serves,
       tags: i.tags,
       available: i.available,
+      // perto de acabar: mostra quantos restam (só quando o restaurante controla a quantidade)
+      left: i.available && i.stock != null && i.stock <= 5 ? i.stock : null,
       featured: i.featured,
       position: i.position,
       allergens: i.allergens ?? [],
@@ -156,7 +169,8 @@ export async function publicMenu(slug: string) {
     await migrateInlineImages(r.id);
     ({ categories, items } = await loadMenu(r.id));
   }
-  const { id: _id, ai_tone: _t, ai_instructions: _i, ai_preset: _p, ...pub } = r;
+  const { id: _id, ai_tone: _t, ai_instructions: _i, ai_preset: _p, plan: _pl, trial_ends_at: _te, paid_until: _pu, ...pub } = r;
+  if (await isLocked(r)) pub.accepting_orders = false;
   pub.languages = Array.isArray(pub.languages) ? pub.languages : JSON.parse(pub.languages || "[]");
   const { readLoyalty } = await import("./loyalty");
   pub.loyalty = readLoyalty(pub.loyalty);

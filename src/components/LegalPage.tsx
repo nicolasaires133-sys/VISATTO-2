@@ -33,6 +33,6 @@ export function contato() {
       pelo e-mail <a href={`mailto:${e}`}>{e}</a>
     </>
   ) : (
-    <>pelas opções do painel, em Configurações</>
+    <>pelo <a href="/#contato">formulário de contato</a> da página inicial</>
   );
 }

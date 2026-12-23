@@ -37,6 +37,13 @@ export type PainelState = {
   waiter?: boolean;
   /** conta da equipe da Visatto (publica 3D em qualquer restaurante) */
   team?: boolean;
+  /** quem está usando: o dono ou alguém da equipe, com menos telas e botões */
+  role: "dono" | import("./funcoes").RoleId;
+  member?: { name: string };
+  /** situação da assinatura (só o dono recebe) */
+  plan?: import("@/lib/plans").PlanState;
+  locked?: boolean;
+  support?: { whatsapp: string; email: string };
   counts?: { items: number; models: number; orders: number };
   reload: () => Promise<void>;
   /** pedidos e chamados das mesas, atualizados sozinhos em qualquer tela do painel */

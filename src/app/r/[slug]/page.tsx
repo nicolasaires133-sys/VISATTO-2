@@ -35,10 +35,13 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     const img = typeof dish.image === "string" && dish.image && !dish.image.startsWith("data:") ? [{ url: dish.image, width: 800, height: 800, alt: dish.name }] : undefined;
     return { title: t, description: d, openGraph: { title: t, description: d, type: "website", locale: "pt_BR", images: img }, twitter: { card: img ? "summary_large_image" : "summary", title: t, description: d } };
   }
+  // ao mandar o link no WhatsApp, a prévia mostra a capa da loja ou um prato em destaque
+  const cover = [r.cover_url, ...menu.items.filter((i) => i.featured).map((i) => i.image), ...menu.items.map((i) => i.image)].find((x) => typeof x === "string" && x && !x.startsWith("data:"));
   return {
     title: `${r.name} · Cardápio`,
     description,
-    openGraph: { title: `${r.name} · Cardápio`, description, type: "website", locale: "pt_BR" },
+    openGraph: { title: `${r.name} · Cardápio`, description, type: "website", locale: "pt_BR", images: cover ? [{ url: cover, alt: r.name }] : undefined },
+    twitter: { card: cover ? "summary_large_image" : "summary" },
   };
 }
 

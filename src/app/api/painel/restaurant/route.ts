@@ -1,15 +1,23 @@
 import { NextResponse } from "next/server";
 import { getDB } from "@/lib/db";
-import { owner, ok, fail, toCents } from "@/lib/http";
+import { crew, owner, ok, fail, toCents } from "@/lib/http";
 import { aiEnabled, waiterEnabled } from "@/lib/ai";
 import { isAdminAccount } from "@/lib/admin";
 import { readLoyalty } from "@/lib/loyalty";
 import { readMode, readPayMethods, readZones } from "@/lib/delivery";
 import { normalizePixKey } from "@/lib/pix";
+import { planState } from "@/lib/plans";
+import { empresa, isLocked } from "@/lib/empresa";
 
 export async function GET() {
-  const r = await owner();
-  if (r instanceof NextResponse) return r;
+  const c0 = await crew("cozinha", "garcom", "caixa");
+  if (c0 instanceof NextResponse) return c0;
+  const r = c0.r;
+  if (c0.member) {
+    // equipe do restaurante: só o que a tela de pedidos usa (sem e-mail, Pix, plano ou resultados)
+    const { name, slug, logo_url, dine_in_enabled, delivery_enabled, pickup_enabled, accepting_orders } = r;
+    return ok({ restaurant: { name, slug, logo_url, dine_in_enabled, delivery_enabled, pickup_enabled, accepting_orders }, aiEnabled: false, role: c0.role, member: { name: c0.member.name } });
+  }
   // números para o "primeiros passos" do painel
   const db = await getDB();
   const [c] = await db.query<{ items: number; models: number; orders: number }>(
@@ -19,7 +27,17 @@ export async function GET() {
     [r.id]
   );
   const { readHours } = await import("@/lib/hours");
-  return ok({ restaurant: { ...r, loyalty: readLoyalty(r.loyalty), hours: readHours(r.hours), delivery_zones: readZones(r.delivery_zones), delivery_mode: readMode(r.delivery_mode), pay_methods: readPayMethods(r.pay_methods) }, aiEnabled: aiEnabled(), waiter: waiterEnabled(), counts: c, team: isAdminAccount(r.id) });
+  return ok({ restaurant: { ...r, loyalty: readLoyalty(r.loyalty), hours: readHours(r.hours), delivery_zones: readZones(r.delivery_zones), delivery_mode: readMode(r.delivery_mode), pay_methods: readPayMethods(r.pay_methods) }, aiEnabled: aiEnabled(), waiter: waiterEnabled(), counts: c, team: isAdminAccount(r.id), role: "dono", plan: planState(r), locked: await isLocked(r), support: await support(), pending: isAdminAccount(r.id) ? await pendingWork(db) : 0 });
+}
+
+async function support() {
+  const e = await empresa();
+  return { whatsapp: e.whatsapp, email: e.email };
+}
+/** O que espera a administração: pagamentos informados e interessados novos. */
+async function pendingWork(db: Awaited<ReturnType<typeof getDB>>) {
+  const [x] = await db.query<{ n: number }>(`SELECT ((SELECT COUNT(*) FROM plan_payments WHERE status='informado') + (SELECT COUNT(*) FROM leads WHERE status='novo'))::int AS n`);
+  return x.n;
 }
 
 export async function PUT(req: Request) {
@@ -34,6 +52,9 @@ export async function PUT(req: Request) {
   const prevL = readLoyalty(r.loyalty);
   const bl = b.loyalty && typeof b.loyalty === "object" ? b.loyalty : null;
   if (bl?.on && !String(bl.reward || "").trim()) return fail("Escreva qual é o prêmio do cartão fidelidade.");
+  const pro = planState(r).pro;
+  if (!pro && bl?.on && !prevL.on) return fail("O cartão fidelidade faz parte do plano Profissional. Veja em Assinatura.");
+  if (!pro && review && review !== r.google_review_url) return fail("O convite para avaliar no Google faz parte do plano Profissional. Veja em Assinatura.");
   const loyalty = bl
     ? readLoyalty({ on: Boolean(bl.on), goal: bl.goal, min_cents: bl.min_cents != null ? toCents(bl.min_cents) : prevL.min_cents, reward: bl.reward })
     : prevL;

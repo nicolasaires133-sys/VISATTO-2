@@ -30,6 +30,8 @@ const D = {
   callAria: { pt: "Chamar atendente ou pedir a conta", en: "Call a server or ask for the bill", es: "Llamar al mesero o pedir la cuenta" },
   viewOrder: { pt: "Ver pedido ({n})", en: "View order ({n})", es: "Ver pedido ({n})" },
   added: { pt: "{name} no pedido", en: "{name} added", es: "{name} en el pedido" },
+  lastOne: { pt: "último", en: "last one", es: "último" },
+  fewLeft: { pt: "últimos {n}", en: "{n} left", es: "últimos {n}" },
   soldOut: { pt: "esgotado", en: "sold out", es: "agotado" },
   soldOutToday: { pt: "Esgotado por hoje", en: "Sold out today", es: "Agotado por hoy" },
   tryInstead: { pt: "Que tal {name}?", en: "How about {name}?", es: "¿Qué tal {name}?" },

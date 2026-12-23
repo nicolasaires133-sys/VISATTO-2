@@ -3,6 +3,7 @@ import { getDB } from "@/lib/db";
 import { owner, ok } from "@/lib/http";
 import { engineer } from "@/lib/menu-engineering";
 import { brl } from "@/lib/format";
+import { planState } from "@/lib/plans";
 import { categoryKind } from "@/lib/sell";
 
 export async function GET(req: Request) {
@@ -104,7 +105,7 @@ export async function GET(req: Request) {
   );
 
   const week = await weekly(db, r.id, engRows);
-  return ok({ days, totals, ticketAi, chats, topItems, daily, recentQuestions, arStats, arItems, engineering, feedback: { ...fb, comments }, week });
+  return ok({ days, totals, ticketAi, chats, topItems, daily, recentQuestions, arStats, arItems, engineering: planState(r).pro ? engineering : null, feedback: { ...fb, comments }, week });
 }
 
 /** Resumo da semana em frases curtas, cada uma com uma ação. Feito por regras: não custa IA. */

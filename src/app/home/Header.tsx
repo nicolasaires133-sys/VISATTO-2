@@ -11,6 +11,7 @@ const LINKS = [
   { href: "#painel", label: "Painel" },
   { href: "#precos", label: "Preços" },
   { href: "#perguntas", label: "Perguntas" },
+  { href: "#contato", label: "Contato" },
 ];
 
 export default function Header() {

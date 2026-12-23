@@ -8,7 +8,7 @@ import { itemFields } from "./fields";
 export async function GET() {
   const r = await owner();
   if (r instanceof NextResponse) return r;
-  return ok(await loadMenu(r.id));
+  return ok(await loadMenu(r.id, { raw: true }));
 }
 
 export async function POST(req: Request) {

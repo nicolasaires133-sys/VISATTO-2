@@ -21,7 +21,7 @@ const TONES = [
 ];
 
 export default function Config() {
-  const { restaurant: r, reload, waiter, aiEnabled, toast } = usePainel();
+  const { restaurant: r, reload, waiter, aiEnabled, toast, plan } = usePainel();
   const router = useRouter();
   const [f, setF] = useState({
     ...r,
@@ -231,6 +231,7 @@ export default function Config() {
 
       <section className="card space-y-4 p-5">
         <h2 className="text-[18px] font-extrabold">Cartão fidelidade</h2>
+        {plan && !plan.pro && <p className="rounded-xl bg-cream px-3.5 py-3 text-[14px]">Faz parte do plano Profissional. <Link href="/painel/assinatura" className="font-semibold underline">Ver planos</Link></p>}
         <SwitchRow on={f.l_on} onChange={(v) => set({ l_on: v })} title="Dar selos a cada pedido" text="O cliente informa o WhatsApp no pedido e junta um selo por pedido entregue. Ao completar o cartão, o pedido chega aqui com o aviso do prêmio." />
         {f.l_on && (
           <div className="space-y-4 rounded-2xl bg-cream p-4">
@@ -255,6 +256,7 @@ export default function Config() {
 
       <section className="card space-y-4 p-5">
         <h2 className="text-[18px] font-extrabold">Avaliações no Google</h2>
+        {plan && !plan.pro && <p className="rounded-xl bg-cream px-3.5 py-3 text-[14px]">Faz parte do plano Profissional. <Link href="/painel/assinatura" className="font-semibold underline">Ver planos</Link></p>}
         <p className="text-[14px] text-black/60">Depois do pedido, o cliente dá uma nota e todos recebem o convite para avaliar no Google. Quem der nota baixa também pode escrever só para você, em Resultados.</p>
         <div>
           <label className="label" htmlFor="c-google">Link de avaliação do Google</label>

@@ -10,18 +10,24 @@ import Logo from "@/components/Logo";
 import Icon from "@/components/Icon";
 import InstallApp from "./InstallApp";
 import { Tour } from "./ajuda-ui";
+import { Confirm, Dialog } from "./ui";
+import { ROLES, SCREENS } from "./funcoes";
+import type { PainelState } from "./ctx";
 
 const NAV = [
   { href: "/painel", label: "Pedidos", short: "Pedidos", icon: "receipt", group: "Dia a dia" },
   { href: "/painel/cardapio", label: "Cardápio", short: "Cardápio", icon: "list", group: "Dia a dia" },
+  { href: "/painel/estoque", label: "Pratos de hoje", short: "Pratos", icon: "bowl", group: "Dia a dia", mobileHidden: true },
   { href: "/painel/qrcodes", label: "QR codes e links", short: "QR codes", icon: "qr", group: "Dia a dia" },
   { href: "/painel/cupons", label: "Cupons", short: "Cupons", icon: "tag", group: "Dia a dia", mobileHidden: true },
   { href: "/painel/imprimir", label: "Cardápio em papel", short: "Papel", icon: "printer", group: "Dia a dia", mobileHidden: true },
-  { href: "/painel/importar", label: "Importar por foto", short: "Importar", icon: "camera", ai: true, group: "Dia a dia" },
+  { href: "/painel/importar", label: "Importar cardápio", short: "Importar", icon: "upload", group: "Dia a dia", mobileHidden: true },
   { href: "/painel/insights", label: "Resultados", short: "Resultados", icon: "chart", group: "Acompanhar" },
-  { href: "/painel/config", label: "Configurações", short: "Ajustes", icon: "settings", group: "Acompanhar" },
+  { href: "/painel/pessoas", label: "Equipe", short: "Equipe", icon: "user", group: "Acompanhar", mobileHidden: true },
+  { href: "/painel/assinatura", label: "Assinatura", short: "Assinatura", icon: "wallet", group: "Acompanhar", mobileHidden: true },
+  { href: "/painel/config", label: "Configurações", short: "Ajustes", icon: "settings", group: "Acompanhar", mobileHidden: true },
   { href: "/painel/ajuda", label: "Ajuda e tutoriais", short: "Ajuda", icon: "help", group: "Acompanhar", mobileHidden: true },
-  { href: "/painel/equipe", label: "Área da equipe", short: "Equipe", icon: "shield", group: "Acompanhar", mobileHidden: true, team: true },
+  { href: "/painel/equipe", label: "Administração", short: "Administração", icon: "shield", group: "Acompanhar", mobileHidden: true, team: true },
 ];
 
 let audio: AudioContext | null = null;
@@ -47,7 +53,7 @@ function beep(kind: "pedido" | "chamado" = "pedido") {
 export default function PainelLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const path = usePathname();
-  const [state, setState] = useState<{ restaurant: any; aiEnabled: boolean; waiter?: boolean; team?: boolean; counts?: any } | null>(null);
+  const [state, setState] = useState<(Pick<PainelState, "restaurant" | "aiEnabled" | "waiter" | "team" | "counts" | "role" | "member" | "plan" | "locked" | "support"> & { pending?: number }) | null>(null);
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [calls, setCalls] = useState<Call[]>([]);
   const [offline, setOffline] = useState(false);
@@ -56,6 +62,8 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
   const known = useRef<{ orders: Set<string>; calls: Set<string> } | null>(null);
 
   const [loadErr, setLoadErr] = useState("");
+  const [more, setMore] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toast = useCallback((msg: string) => {
@@ -157,10 +165,22 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
       </div>
     );
   const r = state.restaurant;
-  const trialDays = r.trial_ends_at ? Math.ceil((new Date(r.trial_ends_at).getTime() - Date.now()) / 86400000) : null;
-  const nav = NAV.filter((n) => (!n.ai || state.aiEnabled) && (!n.team || state.team));
+  const crewRole = state.role !== "dono" ? state.role : null;
+  const nav = NAV.filter((n) => (crewRole ? SCREENS[crewRole].includes(n.href) : !n.team || state.team));
+  const bottom = crewRole ? nav : nav.filter((n) => !n.mobileHidden);
+  const hiddenNav = nav.filter((n) => !bottom.includes(n));
+  const allowed = !crewRole || SCREENS[crewRole].includes(path);
+  const plan = state.plan;
+  const support = state.support?.whatsapp ? `https://wa.me/${state.support.whatsapp}?text=${encodeURIComponent(`Olá! Sou do ${r.name} e preciso de ajuda no painel.`)}` : "";
+  const planMsg =
+    !plan || path.startsWith("/painel/assinatura") ? ""
+    : state.locked ? "Os pedidos pelo celular estão pausados porque a assinatura venceu."
+    : plan.status === "teste" && plan.days! <= 3 ? `Seu teste grátis acaba ${plan.days === 1 ? "em 1 dia" : `em ${plan.days} dias`}.`
+    : plan.status === "vencendo" ? `Seu plano vence ${plan.days === 1 ? "em 1 dia" : `em ${plan.days} dias`}.`
+    : plan.status === "tolerancia" || plan.status === "vencido" ? (plan.plan === "trial" ? "Seu teste grátis acabou." : "Seu plano venceu.") : "";
   const isActive = (href: string) => (href === "/painel" ? path === "/painel" : path.startsWith(href));
-  const logout = async () => {
+  const logout = async (sure = false) => {
+    if (crewRole && !sure) return setLeaving(true);
     await api("/api/auth/logout", { method: "POST" }).catch(() => {});
     router.push("/entrar");
   };
@@ -176,12 +196,13 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
           </Link>
           <div className="mt-5 rounded-xl px-2.5 py-2">
             <p className="truncate text-[15px] font-bold">{r.name}</p>
+            {crewRole && <p className="text-[13px] text-slate">{state.member?.name}, {ROLES[crewRole].name.toLowerCase()}</p>}
             <a href={`/r/${r.slug}`} target="_blank" data-tour="ver-cardapio" className="mt-0.5 inline-flex items-center gap-1 text-[13px] font-semibold text-slate transition-colors hover:text-brand">
               Ver meu cardápio <Icon name="external" size={13} />
             </a>
           </div>
           <nav className="mt-3" aria-label="Painel">
-            {["Dia a dia", "Acompanhar"].map((g) => (
+            {["Dia a dia", "Acompanhar"].filter((g) => nav.some((n) => n.group === g)).map((g) => (
               <div key={g} className="mt-3 first:mt-0">
                 <p className="px-2.5 pb-1.5 text-[12.5px] font-semibold text-slate">{g}</p>
                 <div className="space-y-0.5">
@@ -199,6 +220,7 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
                       {n.href === "/painel" && pending > 0 && (
                         <span className="tnum grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1.5 text-[11.5px] font-bold text-white">{pending}</span>
                       )}
+                      {n.team && !!state.pending && <span className="tnum grid h-5 min-w-5 place-items-center rounded-full bg-ink px-1.5 text-[11.5px] font-bold text-white">{state.pending}</span>}
                     </Link>
                   ))}
                 </div>
@@ -207,12 +229,15 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
           </nav>
           <div className="mt-auto space-y-2 pt-6">
             <InstallApp />
-            {trialDays != null && r.plan === "trial" && (
-              <p className="rounded-xl bg-cream px-3 py-2.5 text-[13px] text-slate">
-                <b className="text-ink">Teste grátis:</b> {trialDays > 0 ? `${trialDays} ${trialDays === 1 ? "dia restante" : "dias restantes"}` : "encerrado"}
-              </p>
+            {plan?.status === "teste" && (
+              <Link href="/painel/assinatura" className="block rounded-xl bg-cream px-3 py-2.5 text-[13px] text-slate hover:text-ink">
+                <b className="text-ink">Teste grátis:</b> {plan.days === 1 ? "1 dia restante" : `${plan.days} dias restantes`}
+              </Link>
             )}
-            <button onClick={logout} className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-[14px] font-semibold text-slate transition-colors hover:bg-ink/[0.04] hover:text-ink">
+            {support && (
+              <a href={support} target="_blank" rel="noopener" className="flex items-center gap-3 rounded-lg px-2.5 py-2 text-[14px] font-semibold text-slate transition-colors hover:bg-ink/[0.04] hover:text-ink"><Icon name="chat" size={18} /> Falar com o suporte</a>
+            )}
+            <button onClick={() => logout()} className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-[14px] font-semibold text-slate transition-colors hover:bg-ink/[0.04] hover:text-ink">
               <Icon name="logout" size={18} />
               Sair
             </button>
@@ -224,9 +249,9 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
           <header className="no-print sticky top-0 z-20 flex items-center gap-2.5 border-b border-line bg-white/90 px-4 py-2.5 backdrop-blur-lg md:hidden">
             <Logo size={26} className="[&>span:last-child]:hidden" />
             <p className="min-w-0 flex-1 truncate text-[16px] font-bold">{r.name}</p>
-            <Link href="/painel/ajuda" aria-label="Ajuda e tutoriais" data-tour="nav-/painel/ajuda" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-slate ring-1 ring-black/10">
+            {!crewRole && <Link href="/painel/ajuda" aria-label="Ajuda e tutoriais" data-tour="nav-/painel/ajuda" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-slate ring-1 ring-black/10">
               <Icon name="help" size={18} />
-            </Link>
+            </Link>}
             <a href={`/r/${r.slug}`} target="_blank" data-tour="ver-cardapio" className="inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-semibold ring-1 ring-black/10">
               Cardápio <Icon name="external" size={13} />
             </a>
@@ -234,12 +259,25 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
           <div className="no-print px-4 md:hidden">
             <InstallApp dismissible />
           </div>
-          <main id="conteudo" key={path} tabIndex={-1} className="animate-enter mx-auto max-w-6xl px-4 pb-28 pt-5 outline-none md:px-10 md:py-9">{children}</main>
+          <main id="conteudo" key={path} tabIndex={-1} className="animate-enter mx-auto max-w-6xl px-4 pb-28 pt-5 outline-none md:px-10 md:py-9">
+            {planMsg && (
+              <p className="no-print mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-amber-50 px-4 py-3 text-[14.5px] text-amber-950 ring-1 ring-amber-200">
+                <span className="min-w-0 flex-1 basis-52">{planMsg}</span>
+                <Link href="/painel/assinatura" className="btn-dark h-10 px-4 text-[14px]">Ver assinatura</Link>
+              </p>
+            )}
+            {allowed ? children : (
+              <div className="py-16 text-center">
+                <p className="text-[17px] font-bold">Esta tela é só do responsável pelo restaurante.</p>
+                <Link href="/painel" className="btn-dark mt-4 h-11 px-5">Voltar aos pedidos</Link>
+              </div>
+            )}
+          </main>
         </div>
 
         {/* Celular: barra inferior */}
         <nav className="no-print fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden" aria-label="Painel">
-          {nav.filter((n) => !n.ai && !n.mobileHidden).map((n) => (
+          {bottom.map((n) => (
             <Link
               key={n.href}
               href={n.href}
@@ -256,9 +294,33 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
               )}
             </Link>
           ))}
+          <button onClick={() => (crewRole ? logout() : setMore(true))} data-tour="nav-/painel/config" className={`relative flex flex-1 flex-col items-center gap-1 pb-2 pt-2.5 text-[11px] font-semibold ${hiddenNav.some((n) => isActive(n.href)) ? "text-ink" : "text-slate"}`}>
+            <span className={`grid h-7 w-12 place-items-center rounded-full ${hiddenNav.some((n) => isActive(n.href)) ? "bg-ink text-white" : ""}`}><Icon name={crewRole ? "logout" : "menu"} size={19} /></span>
+            {crewRole ? "Sair" : "Mais"}
+            {!!state.pending && <span aria-hidden className="absolute right-[calc(50%-18px)] top-2 h-2.5 w-2.5 rounded-full bg-brand ring-2 ring-white" />}
+          </button>
         </nav>
       </div>
-      <Tour />
+      {!crewRole && <Tour />}
+      {more && (
+        <Dialog label="Mais telas" onClose={() => setMore(false)}>
+          <nav className="overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" aria-label="Mais telas">
+            <ul className="grid grid-cols-2 gap-2">
+              {hiddenNav.map((n) => (
+                <li key={n.href}>
+                  <Link href={n.href} onClick={() => setMore(false)} aria-current={isActive(n.href) ? "page" : undefined} className={`flex min-h-14 items-center gap-3 rounded-2xl px-3.5 text-[15px] font-semibold ${isActive(n.href) ? "bg-ink text-white" : "bg-cream"}`}>
+                    <Icon name={n.icon} size={19} /> <span className="min-w-0 flex-1 leading-tight">{n.label}</span>
+                    {n.team && !!state.pending && <span className="tnum grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1.5 text-[11.5px] font-bold text-white">{state.pending}</span>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {support && <a href={support} target="_blank" rel="noopener" className="btn-ghost mt-3 h-12 w-full"><Icon name="chat" size={18} /> Falar com o suporte</a>}
+            <button onClick={() => logout()} className="btn-ghost mt-2 h-12 w-full"><Icon name="logout" size={18} /> Sair</button>
+          </nav>
+        </Dialog>
+      )}
+      {leaving && <Confirm title="Sair deste aparelho?" text="Para entrar de novo, você vai precisar de um link novo do responsável pelo restaurante." confirm="Sair" onCancel={() => setLeaving(false)} onConfirm={() => logout(true)} />}
       {/* confirmação do que acabou de ser salvo (o leitor de tela também lê) */}
       <div aria-live="polite" role="status" className="no-print pointer-events-none fixed inset-x-0 bottom-24 z-[70] flex justify-center px-4 md:bottom-8">
         {toastMsg && (

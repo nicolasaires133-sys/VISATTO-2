@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Termos de Uso · Visatto" };
 
 export default function Termos() {
   return (
-    <LegalPage title="Termos de Uso" updated="24 de novembro de 2026">
+    <LegalPage title="Termos de Uso" updated="23 de dezembro de 2026">
       <p>
         Estes termos valem para quem cria uma conta no Visatto (o restaurante) e para quem usa os cardápios publicados (o cliente).
         Ao criar a conta, o restaurante declara que leu e aceita estes termos e a <Link href="/privacidade">Política de Privacidade</Link>.
@@ -14,7 +14,7 @@ export default function Termos() {
 
       <h2>O serviço</h2>
       <p>
-        O Visatto oferece cardápio digital com pratos em 3D e na mesa pela câmera, pedidos pelo celular, painel de pedidos, escâner 3D no navegador e recursos opcionais de inteligência artificial.
+        O Visatto oferece cardápio digital com pratos em 3D e na mesa pela câmera, pedidos pelo celular, painel de pedidos e recursos opcionais de inteligência artificial.
         Os recursos podem mudar com o tempo para melhorar o serviço.
       </p>
 
@@ -22,13 +22,16 @@ export default function Termos() {
       <ul>
         <li>O restaurante informa dados verdadeiros e mantém o e-mail atualizado, porque ele é usado para recuperar a senha.</li>
         <li>A senha é pessoal. Se desconfiar de acesso indevido, troque a senha e use “Sair de todos os outros aparelhos” em Configurações.</li>
+        <li>O restaurante pode criar acessos para a própria equipe e deve bloquear quem sair. O que a equipe faz no painel é de responsabilidade do restaurante.</li>
         <li>O restaurante responde pelo que é feito na sua conta.</li>
       </ul>
 
       <h2>Teste grátis, planos e cancelamento</h2>
       <ul>
         <li>Toda conta nova tem 7 dias grátis, sem cartão.</li>
-        <li>Depois do teste, o uso continua mediante assinatura mensal do plano escolhido, pelo preço mostrado no momento da contratação.</li>
+        <li>Depois do teste, o uso continua mediante assinatura mensal do plano escolhido, pelo preço mostrado no momento da contratação, paga por Pix a cada mês. Nada é cobrado automaticamente.</li>
+        <li>Sem pagamento, três dias depois do vencimento os pedidos pelo celular podem ser pausados. O cardápio e os dados não são apagados por isso.</li>
+        <li>O cardápio em 3D é contratado à parte, com orçamento próprio.</li>
         <li>O restaurante pode cancelar quando quiser. A exclusão da conta apaga os dados, como explicado na Política de Privacidade.</li>
       </ul>
 

@@ -37,11 +37,14 @@ const ago = (d: string) => {
 };
 
 export default function Pedidos() {
-  const { restaurant: r, waiter, counts, orders, calls, offline, setOrders, setCalls, refreshOrders, reload, sound, setSound, toast } = usePainel();
+  const { restaurant: r, waiter, counts, orders, calls, offline, setOrders, setCalls, refreshOrders, reload, sound, setSound, toast, role } = usePainel();
+  const boss = role === "dono" || role === "caixa"; // recusa, pausa e vê o total do dia
   const [tab, setTab] = useState("novo");
   const [ticket, setTicket] = useState<Order | null>(null);
   const [refuse, setRefuse] = useState<Order | null>(null);
-  const [kitchen, setKitchen] = useState(false);
+  const [kitchen, setKitchen] = useState(role === "cozinha");
+  const [auto, setAuto] = useState(false);
+  const printed = useRef<Set<string> | null>(null);
   const [launch, setLaunch] = useState(false);
   const [, tick] = useState(0);
 
@@ -50,6 +53,35 @@ export default function Pedidos() {
     const t = setInterval(() => tick((n) => n + 1), 30000);
     return () => clearInterval(t);
   }, []);
+
+  // impressão automática: cada pedido novo sai uma vez só, um por vez (vale para este aparelho)
+  useEffect(() => {
+    try {
+      setAuto(localStorage.getItem("visatto-imprimir") === "1");
+      printed.current = new Set(JSON.parse(localStorage.getItem("visatto-impressos") || "[]"));
+    } catch {
+      printed.current = new Set();
+    }
+  }, []);
+  const keepPrinted = () => {
+    try { localStorage.setItem("visatto-impressos", JSON.stringify([...printed.current!].slice(-300))); } catch {}
+  };
+  useEffect(() => {
+    if (!auto || !orders || ticket || !printed.current) return;
+    const next = orders.filter((o) => o.status === "novo" && !printed.current!.has(o.id)).sort((a, b) => a.number - b.number)[0];
+    if (!next) return;
+    printed.current.add(next.id);
+    keepPrinted();
+    setTicket(next);
+  }, [auto, orders, ticket]);
+  function toggleAuto() {
+    const on = !auto;
+    // ao ligar, os pedidos que já estão na tela não saem todos de uma vez
+    if (on) { orders?.forEach((o) => printed.current?.add(o.id)); keepPrinted(); }
+    setAuto(on);
+    try { localStorage.setItem("visatto-imprimir", on ? "1" : "0"); } catch {}
+    toast(on ? "Pedidos novos vão sair na impressora" : "Impressão automática desligada");
+  }
 
   useEffect(() => {
     if (!ticket) return;
@@ -69,7 +101,7 @@ export default function Pedidos() {
 
   async function move(o: Order, status: string) {
     setOrders((os) => os && os.map((x) => (x.id === o.id ? { ...x, status } : x)));
-    await api(`/api/painel/orders/${o.id}`, { method: "PUT", body: { status } }).catch(refreshOrders);
+    await api(`/api/painel/orders/${o.id}`, { method: "PUT", body: { status } }).catch((e) => { toast(e.message); refreshOrders(); });
   }
   async function attend(c: Call) {
     setCalls((cs) => cs.filter((x) => x.id !== c.id));
@@ -85,7 +117,7 @@ export default function Pedidos() {
     await api("/api/painel/fidelidade", { body: { phone: o.customer_phone, orderId: o.id } }).then(() => toast("Prêmio entregue"), refreshOrders);
   }
   async function togglePause() {
-    await api("/api/painel/restaurant", { method: "PUT", body: { accepting_orders: r.accepting_orders === false } }).catch(() => {});
+    await api("/api/painel/pausa", { method: "PUT", body: { accepting: r.accepting_orders === false } }).catch(() => {});
     await reload();
   }
 
@@ -104,7 +136,7 @@ export default function Pedidos() {
   const done = orders.filter((o) => o.status === "entregue" || o.status === "cancelado");
   const revenue = orders.filter((o) => o.status !== "cancelado").reduce((s, o) => s + o.total_cents, 0);
   const aiRevenue = orders.filter((o) => o.status !== "cancelado").reduce((s, o) => s + o.ai_cents, 0);
-  const lists = COLS.map((c) => ({ ...c, list: live.filter((o) => c.match.includes(o.status)).sort((a, b) => +new Date(a.created_at) - +new Date(b.created_at)) }));
+  const lists = COLS.map((c) => ({ ...c, list: live.filter((o) => c.match.includes(o.status)).sort((a, b) => a.number - b.number) }));
   const firstRun = counts && counts.orders === 0 && orders.length === 0;
 
   return (
@@ -115,30 +147,37 @@ export default function Pedidos() {
           <p className="text-[14px] text-black/55">
             {offline ? (
               <span className="inline-flex items-center gap-1.5 font-semibold text-amber-800"><Icon name="alert" size={15} /> Sem conexão. Tentando de novo...</span>
+            ) : !boss ? (
+              <>Atualiza sozinho a cada poucos segundos.</>
             ) : (
               <>Hoje: <b className="tnum text-ink">{brl(revenue)}</b> em {plural(orders.filter((o) => o.status !== "cancelado").length, "pedido", "pedidos")}{waiter && aiRevenue > 0 ? <> · <b className="tnum text-leaf">{brl(aiRevenue)}</b> pelo garçom de IA</> : null}</>
             )}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <ComoUsar tela="pedidos" />
-          {r.dine_in_enabled && (
+          {role === "dono" && <ComoUsar tela="pedidos" />}
+          {r.dine_in_enabled && role !== "cozinha" && (
             <button onClick={() => setLaunch(true)} disabled={paused} title={paused ? "Volte a receber pedidos para lançar" : "Para o cliente que está sem celular"} className="btn-ghost disabled:opacity-50">
               <Icon name="plus" size={17} /> Lançar pedido
             </button>
           )}
-          <button onClick={() => setKitchen(true)} className="btn-ghost" title="Tela cheia para tablet ou TV na cozinha">
+          {role !== "garcom" && <button onClick={() => setKitchen(true)} className="btn-ghost" title="Tela cheia para tablet ou TV na cozinha">
             <Icon name="chef" size={17} />
             Modo cozinha
-          </button>
+          </button>}
+          {role !== "garcom" && (
+            <button onClick={toggleAuto} aria-pressed={auto} title="A comanda de cada pedido novo sai sozinha neste aparelho" className={auto ? "btn-dark" : "btn-ghost"}>
+              <Icon name="printer" size={17} /> {auto ? "Imprimindo sozinho" : "Imprimir sozinho"}
+            </button>
+          )}
           <button onClick={() => setSound(!sound)} aria-pressed={sound} className={sound ? "btn-dark" : "btn-ghost"}>
             <Icon name={sound ? "sound" : "mute"} size={17} />
             {sound ? "Som ligado" : "Ligar som de aviso"}
           </button>
-          <button onClick={togglePause} aria-pressed={paused} className={paused ? "btn bg-amber-500 text-white hover:bg-amber-600" : "btn-ghost"}>
+          {boss && <button onClick={togglePause} aria-pressed={paused} className={paused ? "btn bg-amber-500 text-white hover:bg-amber-600" : "btn-ghost"}>
             <Icon name={paused ? "right" : "pause"} size={17} />
             {paused ? "Voltar a receber pedidos" : "Pausar pedidos"}
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -205,7 +244,7 @@ export default function Pedidos() {
             <div className="space-y-3">
               {c.list.length === 0 && <p className="rounded-2xl border border-dashed border-black/15 px-3 py-8 text-center text-[14px] text-black/60">{c.empty}</p>}
               {c.list.map((o) => (
-                <OrderCard key={o.id} o={o} onMove={move} onPrint={() => setTicket(o)} onRefuse={() => setRefuse(o)} onReward={() => giveReward(o)} />
+                <OrderCard key={o.id} o={o} role={role} onMove={move} onPrint={() => setTicket(o)} onRefuse={() => setRefuse(o)} onReward={() => giveReward(o)} />
               ))}
             </div>
           </section>
@@ -213,7 +252,7 @@ export default function Pedidos() {
       </div>
 
       {/* dicas depois dos pedidos: no celular, o que importa (os pedidos) aparece primeiro */}
-      {!firstRun && <Tips />}
+      {!firstRun && role === "dono" && <Tips />}
 
       {done.length > 0 && (
         <section className="mt-9">
@@ -225,7 +264,7 @@ export default function Pedidos() {
                   <b className="tnum">#{o.number}</b> · {o.channel === "mesa" ? `Mesa ${o.table_label}` : `${o.customer_name}${o.pickup ? " (retirada)" : ""}`} · {plural(o.items.reduce((s, i) => s + i.qty, 0), "item", "itens")}
                 </span>
                 <span className={`tnum ${o.status === "cancelado" ? "font-semibold text-red-700" : "text-black/60"}`}>
-                  {o.status === "cancelado" ? "Recusado" : STATUS_LABEL[o.status]} · {brl(o.total_cents)}
+                  {o.status === "cancelado" ? "Recusado" : STATUS_LABEL[o.status]}{role !== "cozinha" ? ` · ${brl(o.total_cents)}` : ""}
                 </span>
               </div>
             ))}
@@ -235,13 +274,13 @@ export default function Pedidos() {
 
       {refuse && <RefuseDialog o={refuse} onCancel={() => setRefuse(null)} onConfirm={() => { move(refuse, "cancelado"); setRefuse(null); }} />}
 
-      {ticket && <Ticket o={ticket} name={r.name} />}
+      {ticket && <Ticket o={ticket} kitchen={role === "cozinha"} name={r.name} />}
       {kitchen && <Cozinha orders={orders} onMove={move} onClose={() => setKitchen(false)} />}
     </div>
   );
 }
 
-function OrderCard({ o, onMove, onPrint, onRefuse, onReward }: { o: Order; onMove: (o: Order, s: string) => void; onPrint: () => void; onRefuse: () => void; onReward: () => void }) {
+function OrderCard({ o, role, onMove, onPrint, onRefuse, onReward }: { o: Order; role: string; onMove: (o: Order, s: string) => void; onPrint: () => void; onRefuse: () => void; onReward: () => void }) {
   const next = NEXT[o.status];
   const waited = mins(o.status === "novo" ? o.created_at : o.updated_at || o.created_at);
   const late = (o.status === "novo" && waited >= 4) || (o.status === "preparo" && waited >= 30);
@@ -261,7 +300,7 @@ function OrderCard({ o, onMove, onPrint, onRefuse, onReward }: { o: Order; onMov
             {o.status === "novo" ? `chegou ${ago(o.created_at)}` : o.status === "preparo" ? `na cozinha ${ago(o.updated_at || o.created_at)}` : `pronto ${ago(o.updated_at || o.created_at)}`}
           </p>
         </div>
-        <p className="tnum shrink-0 font-display text-[17px] font-bold">{brl(o.total_cents)}</p>
+        {role !== "cozinha" && <p className="tnum shrink-0 font-display text-[17px] font-bold">{brl(o.total_cents)}</p>}
       </div>
 
       <ul className="mt-3 space-y-1.5 border-t border-line pt-3 text-[15px]">
@@ -285,7 +324,7 @@ function OrderCard({ o, onMove, onPrint, onRefuse, onReward }: { o: Order; onMov
         </div>
       )}
 
-      {o.channel === "delivery" && (
+      {o.channel === "delivery" && role !== "cozinha" && (
         <div className="mt-2.5 space-y-0.5 rounded-xl bg-cream px-3 py-2.5 text-[13.5px]">
           <p className="font-semibold">{o.customer_name} · {fmtPhone(o.customer_phone)}</p>
           {o.pickup ? <p className="font-semibold text-emerald-800">Vai retirar no balcão</p> : <p className="text-black/70">{o.address}</p>}
@@ -302,12 +341,12 @@ function OrderCard({ o, onMove, onPrint, onRefuse, onReward }: { o: Order; onMov
       )}
 
       <div className="mt-3.5 flex gap-2">
-        {next && (
+        {next && !(role === "cozinha" && (o.status === "pronto" || o.status === "saiu")) && (
           <button onClick={() => onMove(o, next[kindOf(o)])} className={`h-11 flex-1 ${o.status === "novo" ? "btn-primary" : "btn-dark"}`}>
             {next.label[kindOf(o)]}
           </button>
         )}
-        {o.status === "novo" && (
+        {o.status === "novo" && (role === "dono" || role === "caixa") && (
           <button onClick={onRefuse} className="btn-ghost h-11 text-red-700">Recusar</button>
         )}
         <button onClick={onPrint} aria-label={`Imprimir o pedido ${o.number}`} title="Imprimir comanda" className="btn-ghost h-11 w-11 px-0">
@@ -362,7 +401,6 @@ function Tips() {
   );
 }
 
-/** Para quem acabou de criar a conta: o caminho até o primeiro pedido. */
 /** O cliente não quer usar o celular: a equipe anota pelo próprio cardápio, já na mesa certa. */
 function LaunchDialog({ slug, tables, onClose }: { slug: string; tables: string[]; onClose: () => void }) {
   const [t, setT] = useState("");
@@ -388,9 +426,10 @@ function LaunchDialog({ slug, tables, onClose }: { slug: string; tables: string[
   );
 }
 
+/** Para quem acabou de criar a conta: o caminho até o primeiro pedido. */
 function FirstSteps({ counts, slug }: { counts: { items: number; models: number; orders: number }; slug: string }) {
   const steps = [
-    { done: counts.items > 0, title: "Monte o cardápio", text: "Cadastre as categorias e os pratos, com preço e foto.", href: "/painel/cardapio", cta: "Abrir o cardápio" },
+    { done: counts.items > 0, title: "Monte o cardápio", text: "Cole a lista de pratos com os preços e o cardápio se monta sozinho.", href: "/painel/importar", cta: "Montar agora" },
     { done: counts.models > 0, title: "Peça o 3D de um prato", text: "A nossa equipe modela o prato sob medida. O cliente vê o prato na mesa, em tamanho real.", href: "/painel/cardapio", cta: "Escolher um prato" },
     { done: false, title: "Coloque os QR codes nas mesas", text: "Imprima um QR por mesa. O pedido já chega aqui com o número da mesa.", href: "/painel/qrcodes", cta: "Ver os QR codes" },
   ];
@@ -423,7 +462,7 @@ function FirstSteps({ counts, slug }: { counts: { items: number; models: number;
 }
 
 /** Comanda para a cozinha (só aparece na impressão). */
-function Ticket({ o, name }: { o: Order; name: string }) {
+function Ticket({ o, name, kitchen = false }: { o: Order; name: string; kitchen?: boolean }) {
   return (
     <div className="print-ticket">
       <p style={{ fontSize: 13 }}>{name}</p>
@@ -440,7 +479,7 @@ function Ticket({ o, name }: { o: Order; name: string }) {
       ))}
       {o.notes ? <p style={{ fontSize: 15, fontWeight: 700 }}>OBS.: {o.notes}</p> : null}
       <hr />
-      {o.channel === "delivery" && (
+      {o.channel === "delivery" && !kitchen && (
         <p style={{ fontSize: 14 }}>
           {o.customer_name} · {fmtPhone(o.customer_phone)}
           <br />
@@ -453,7 +492,7 @@ function Ticket({ o, name }: { o: Order; name: string }) {
           {o.payment === "dinheiro" && (o.change_for_cents ?? 0) > 0 ? ` (troco para ${brl(o.change_for_cents!)})` : ""}
         </p>
       )}
-      <p style={{ fontSize: 16, fontWeight: 800 }}>Total: {brl(o.total_cents)}</p>
+      {!kitchen && <p style={{ fontSize: 16, fontWeight: 800 }}>Total: {brl(o.total_cents)}</p>}
     </div>
   );
 }

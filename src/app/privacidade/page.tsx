@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Política de Privacidade · Visatto"
 
 export default function Privacidade() {
   return (
-    <LegalPage title="Política de Privacidade" updated="24 de novembro de 2026">
+    <LegalPage title="Política de Privacidade" updated="23 de dezembro de 2026">
       <p>
         Esta política explica quais dados o Visatto usa, para quê e como você controla esses dados, conforme a Lei Geral de Proteção de Dados (Lei nº 13.709/2018, a LGPD).
         O Visatto é uma plataforma de cardápio digital: restaurantes criam o cardápio, colocam pratos em 3D e recebem pedidos; os clientes dos restaurantes veem o cardápio e pedem pelo celular.
@@ -23,6 +23,9 @@ export default function Privacidade() {
         <li>Nome do restaurante, e-mail, WhatsApp e endereço.</li>
         <li>Senha, guardada apenas em forma embaralhada (bcrypt): ninguém, nem a equipe do Visatto, consegue ler a senha.</li>
         <li>Cardápio, fotos e modelos 3D dos pratos, configurações e resultados de vendas.</li>
+        <li>Nome e função das pessoas da equipe que recebem acesso, e quando usaram o painel pela última vez.</li>
+        <li>Pagamentos da assinatura: plano, valor, data e código. Não guardamos dados de cartão nem de conta bancária do restaurante.</li>
+        <li>Quem pede contato pelo site: nome, WhatsApp, restaurante, cidade e mensagem, usados só para responder.</li>
       </ul>
       <h3>Do cliente do restaurante</h3>
       <ul>
@@ -69,6 +72,7 @@ export default function Privacidade() {
       <ul>
         <li>Dados da conta e do cardápio: enquanto a conta existir.</li>
         <li>Pedidos e avaliações: enquanto a conta do restaurante existir, ou até o restaurante pedir a exclusão.</li>
+        <li>Registro dos pagamentos da assinatura: pelo prazo que a lei fiscal exige, mesmo depois da exclusão da conta. Contatos feitos pelo site: até o fim da conversa, ou quando a pessoa pedir para apagar.</li>
         <li>Links de recuperação de senha: valem por 1 hora e funcionam uma vez só.</li>
         <li>Quando o restaurante exclui a conta (Configurações → Conta e segurança), apagamos cardápio, fotos, modelos 3D, pedidos, avaliações e dados de clientes daquela conta. Cópias de segurança dos fornecedores são apagadas no ciclo normal deles.</li>
       </ul>
@@ -91,7 +95,7 @@ export default function Privacidade() {
 
       <h2>Cookies e armazenamento no aparelho</h2>
       <p>
-        Usamos um único cookie, para manter o restaurante conectado ao painel. No celular do cliente, o cardápio guarda o carrinho, o idioma e o último pedido no próprio aparelho.
+        Usamos cookies só para manter o restaurante e a equipe dele conectados ao painel. No celular do cliente, o cardápio guarda o carrinho, o idioma e o último pedido no próprio aparelho.
         Não usamos cookies de publicidade nem de rastreamento de terceiros.
       </p>
 

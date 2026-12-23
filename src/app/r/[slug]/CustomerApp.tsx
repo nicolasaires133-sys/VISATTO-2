@@ -848,6 +848,7 @@ function Row({ item: i, lang, t, sub, color, qty, paused, onOpen, onOpenSub, onA
             <span className="mt-2 flex flex-wrap items-center gap-1.5">
               <PriceTag item={i} color={color} t={t} />
               {!i.available && <Pill tone="warn">{t("soldOut")}</Pill>}
+              {i.left != null && <Pill tone="warn">{i.left === 1 ? t("lastOne") : t("fewLeft", { n: i.left })}</Pill>}
               {i.available && promoActive(i.promo ?? null, i.price_cents) && <PromoPill item={i} t={t} />}
               {i.available && i.popular && <PopularPill t={t} />}
               {i.serves > 1 && <Pill>{t("serves", { n: i.serves })}</Pill>}

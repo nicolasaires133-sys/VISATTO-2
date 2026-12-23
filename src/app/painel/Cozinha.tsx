@@ -42,7 +42,7 @@ export default function Cozinha({ orders, onMove, onClose }: { orders: Order[]; 
 
   const list = orders
     .filter((o) => o.status === "novo" || o.status === "preparo")
-    .sort((a, b) => +new Date(a.created_at) - +new Date(b.created_at));
+    .sort((a, b) => a.number - b.number);
 
   // vai direto no <body>: assim cobre a tela toda, mesmo dentro do painel animado
   return createPortal(

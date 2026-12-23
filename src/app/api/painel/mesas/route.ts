@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { getDB } from "@/lib/db";
-import { owner, ok, fail } from "@/lib/http";
+import { crew, ok, fail } from "@/lib/http";
 
 // Fecha a mesa: a conta foi paga, os pedidos saem da "conta aberta" e os avisos de pagamento somem.
 export async function POST(req: Request) {
-  const r = await owner();
-  if (r instanceof NextResponse) return r;
+  const c = await crew("garcom", "caixa");
+  if (c instanceof NextResponse) return c;
+  const r = c.r;
   const b = await req.json().catch(() => ({}));
   const table = String(b.table || "").trim().slice(0, 20);
   if (!table) return fail("Informe a mesa.");

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { currentRestaurant } from "./auth";
+import { currentMember, currentRestaurant, restaurantRow, type Member, type Role } from "./auth";
 
 export function ok(data: unknown, status = 200) {
   return NextResponse.json(data, { status });
@@ -16,6 +16,16 @@ export async function owner() {
   return r;
 }
 
+/** Dono ou alguém da equipe com uma destas funções. Uso: const c = await crew("caixa"); if (c instanceof NextResponse) return c; */
+export async function crew(...roles: Role[]): Promise<NextResponse | { r: any; role: "dono" | Role; member: Member | null }> {
+  const r = await currentRestaurant();
+  if (r) return { r, role: "dono", member: null };
+  const m = await currentMember();
+  if (!m) return fail("Faça login para continuar.", 401);
+  if (!roles.includes(m.role)) return fail("Seu acesso não permite isso. Fale com o responsável pelo restaurante.", 403);
+  return { r: await restaurantRow(m.restaurantId), role: m.role, member: m };
+}
+
 export function slugify(s: string) {
   return s
     .normalize("NFD")
@@ -26,14 +36,4 @@ export function slugify(s: string) {
     .slice(0, 40) || "restaurante";
 }
 
-export function toCents(v: unknown): number {
-  if (typeof v === "number") return Math.max(0, Math.round(v));
-  if (typeof v === "string") {
-    let t = v.replace(/[^0-9.,]/g, "");
-    if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
-    else if ((t.match(/\./g) || []).length > 1 || /\.\d{3}$/.test(t)) t = t.replace(/\./g, "");
-    const n = Number(t);
-    return Number.isFinite(n) ? Math.max(0, Math.round(n * 100)) : 0;
-  }
-  return 0;
-}
+export { toCents } from "./dinheiro";

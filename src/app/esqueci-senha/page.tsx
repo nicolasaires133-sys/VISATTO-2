@@ -10,6 +10,8 @@ export default function EsqueciSenha() {
   const [sent, setSent] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [help, setHelp] = useState("");
+  useEffect(() => { api("/api/contato").then((c) => setHelp(c.whatsapp)).catch(() => {}); }, []);
   useEffect(() => {
     const e = new URLSearchParams(location.search).get("email");
     if (e) setEmail(e);
@@ -47,6 +49,7 @@ export default function EsqueciSenha() {
           </div>
           {err && <p role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-[14px] text-red-800">{err}</p>}
           <button className="btn-primary !mt-6 h-[54px] w-full text-[16px]" disabled={busy}>{busy ? "Enviando..." : "Enviar link"}</button>
+          {help && <a className="btn-ghost h-12 w-full" target="_blank" rel="noopener" href={`https://wa.me/${help}?text=${encodeURIComponent("Olá! Esqueci a senha do painel do meu restaurante.")}`}><Icon name="chat" size={17} /> Pedir ajuda no WhatsApp</a>}
           <p className="text-center text-[14.5px] text-black/60">Lembrou? <Link href="/entrar" className="font-semibold text-ink underline">Entrar</Link></p>
         </form>
       )}
