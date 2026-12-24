@@ -2,9 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["@electric-sql/pglite", "pg", "sharp", "draco3dgltf", "meshoptimizer", "@gltf-transform/core", "@gltf-transform/functions", "@gltf-transform/extensions", "onnxruntime-web", "onnxruntime-common"],
-  // garante que os arquivos binários (wasm) e os pratos de demonstração vão junto nas funções da Vercel
+  // garante que os arquivos binários (wasm) vão junto nas funções da Vercel
   outputFileTracingIncludes: {
-    "/api/painel/items/**": ["./node_modules/draco3dgltf/**/*", "./node_modules/meshoptimizer/**/*", "./public/demo/**/*"],
+    "/api/painel/items/**": ["./node_modules/draco3dgltf/**/*", "./node_modules/meshoptimizer/**/*"],
     // IA de reconhecimento de pratos: o modelo (em partes) e só os arquivos do onnxruntime que ela usa
     "/api/scan/*/reconhecer": [
       "./modelos/clip/**/*",
@@ -18,7 +18,9 @@ const nextConfig: NextConfig = {
     ],
   },
   // o resto do onnxruntime (outras versões do WebAssembly, mapas, WebGL/WebGPU) não vai para a função
+  // os pratos em 3D (public/) passam do limite de 250 MB de uma função: elas buscam no próprio site quando precisam
   outputFileTracingExcludes: {
+    "/**": ["./public/demo/**/*", "./public/templates/**/*", "./public/luz/**/*", "./tools/**/*"],
     "/api/scan/*/reconhecer": [
       "./node_modules/onnxruntime-web/dist/*.jsep.*",
       "./node_modules/onnxruntime-web/dist/*.jspi.*",

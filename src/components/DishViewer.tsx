@@ -9,6 +9,7 @@ import { formatDims } from "@/lib/client";
 import Icon from "@/components/Icon";
 import { isIOS, prepareIosXr, type IosXr } from "@/lib/iosAr";
 import { readable } from "@/lib/color";
+import { liteGlb } from "@/lib/demoModels";
 
 declare module "react" {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -33,8 +34,25 @@ function isMobile() {
 let loader: Promise<unknown> | null = null;
 export function loadModelViewer() {
   // no iPhone, o SDK do Variant Launch precisa entrar antes do model-viewer (ele vê a câmera na hora em que carrega)
-  if (!loader) loader = prepareIosXr().then(() => import("@google/model-viewer")).catch((e) => ((loader = null), Promise.reject(e)));
+  if (!loader) loader = prepareIosXr().then(() => import("@google/model-viewer")).then((m) => {
+    // abre os arquivos leves (geometria comprimida); o decodificador fica no nosso próprio site
+    (m.ModelViewerElement as any).meshoptDecoderLocation = "/luz/meshopt-1.js";
+    return m;
+  }).catch((e) => ((loader = null), Promise.reject(e)));
   return loader;
+}
+
+/**
+ * A versão leve serve para ver na tela, para a câmera dentro do Chrome (WebXR) e para o iPhone (que usa o .usdz).
+ * Só o Scene Viewer, usado em Android sem WebXR, precisa do arquivo completo.
+ */
+async function canUseLite() {
+  if (!/Android/i.test(navigator.userAgent)) return true;
+  try {
+    return Boolean(await (navigator as any).xr?.isSessionSupported("immersive-ar"));
+  } catch {
+    return false;
+  }
 }
 
 export default function DishViewer({
@@ -85,6 +103,7 @@ export default function DishViewer({
   color = readable(color);
   const ref = useRef<any>(null);
   const [ready, setReady] = useState(false);
+  const [src, setSrc] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [progress, setProgress] = useState(0);
   const [canAR, setCanAR] = useState<boolean | null>(null);
@@ -100,6 +119,14 @@ export default function DishViewer({
   const logged = useRef(false);
   const onArActionRef = useRef(onArAction);
   onArActionRef.current = onArAction;
+
+  useEffect(() => {
+    let alive = true;
+    const lite = liteGlb(model.glb);
+    if (lite === model.glb) setSrc(model.glb);
+    else canUseLite().then((ok) => alive && setSrc(ok ? lite : model.glb));
+    return () => { alive = false; };
+  }, [model.glb]);
 
   useEffect(() => {
     let alive = true;
@@ -128,7 +155,8 @@ export default function DishViewer({
       }
     };
     const onProgress = (e: any) => setProgress(Math.round((e.detail?.totalProgress ?? 0) * 100));
-    const onError = () => setFailed(true);
+    // se o arquivo leve não abrir neste celular, tenta o completo antes de desistir
+    const onError = () => (el.src && el.src !== model.glb ? setSrc(model.glb) : setFailed(true));
     // Esconde o prato (transparente) até ele pousar na mesa; o carregamento de bolinhas fica na tela nesse tempo.
     // Sem isso, o prato fica "voando" e apagado na frente da câmera enquanto o celular procura a superfície.
     const fades: ReturnType<typeof setTimeout>[] = [];
@@ -199,7 +227,7 @@ export default function DishViewer({
       el.removeEventListener("camera-change", onCam);
       el.removeEventListener("quick-look-button-tapped", onQL);
     };
-  }, [ready, onEvent]);
+  }, [ready, onEvent, src, model.glb]);
 
   // iPhone no Safari: abre o App Clip do Variant Launch numa página só do prato, com a câmera própria
   const launchIos = iosXr?.status === "launch-required" && Boolean(iosXr.getLaunchUrl);
@@ -272,10 +300,10 @@ export default function DishViewer({
   return (
     <div>
       <div className="relative overflow-hidden rounded-2xl" style={{ height, background: background ?? "radial-gradient(115% 85% at 50% 36%, #ffffff 0%, #f2f2ef 42%, #dfdfd8 100%)" }}>
-        {ready && !failed && (
+        {ready && src && !failed && (
           <model-viewer
             ref={ref}
-            src={model.glb}
+            src={src}
             ios-src={iosSrc}
             alt={alt}
             poster={poster || undefined}

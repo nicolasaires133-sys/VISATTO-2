@@ -21,6 +21,7 @@ export const GUIAS: Guia[] = [
     resumo: "Cole os pratos do WhatsApp, do Word ou de uma planilha.",
     passos: [
       "Abra Importar cardápio e cole a lista, com um prato por linha e o preço no fim.",
+      "Está começando do zero? Toque em um tipo de casa (Pizzaria, Hamburgueria, Cafeteria...) para usar uma lista de exemplo e troque os pratos e preços pelos seus.",
       "Toque em Montar cardápio e confira nomes, preços e categorias.",
       "Toque em Salvar no cardápio. Depois é só pôr as fotos.",
     ],

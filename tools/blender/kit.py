@@ -200,10 +200,18 @@ def studio(s, bg='#efe9df'):
         l = bpy.data.lights.new('l', 'AREA'); l.size = size; l.energy = power; l.color = col; o = bpy.data.objects.new('l', l); o.location = loc; bpy.context.collection.objects.link(o)
         import mathutils; o.rotation_euler = (mathutils.Vector((0, 0, 0)) - mathutils.Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); o['studio'] = 1; return o
     area((-50, 55, 60), 26, 78000, (1, .95, .87)); area((70, -10, 50), 40, 11000, (.93, .97, 1)); area((10, 90, 25), 40, 24000, (1, .97, .92))
+def horizonte(pl, po, cor=(.955, .875, .735)):
+    m = pl.materials[0]; nt = m.node_tree; N = nt.nodes; out = next(x for x in N if x.type == 'OUTPUT_MATERIAL' and x.is_active_output); lk = out.inputs['Surface'].links[0]; sh = lk.from_socket
+    em = N.new('ShaderNodeEmission'); em.inputs[0].default_value = (*cor, 1); g = N.new('ShaderNodeNewGeometry'); ln = N.new('ShaderNodeVectorMath'); ln.operation = 'LENGTH'; nt.links.new(g.outputs['Position'], ln.inputs[0])
+    r = N.new('ShaderNodeMapRange'); r.interpolation_type = 'SMOOTHERSTEP'; r.inputs[1].default_value = 16; r.inputs[2].default_value = 62; nt.links.new(ln.outputs['Value'], r.inputs[0])
+    mx = N.new('ShaderNodeMixShader'); nt.links.new(r.outputs[0], mx.inputs[0]); nt.links.new(sh, mx.inputs[1]); nt.links.new(em.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], out.inputs['Surface'])
+    w = bpy.data.meshes.new('parede'); w.from_pydata([(-900, 390, -5), (900, 390, -5), (900, 390, 900), (-900, 390, 900)], [], [(0, 1, 2, 3)]); wo = bpy.data.objects.new('parede', w); bpy.context.collection.objects.link(wo)
+    wm = bpy.data.materials.new('parede'); wm.use_nodes = True; wm.node_tree.nodes.clear(); a = wm.node_tree.nodes.new('ShaderNodeEmission'); a.inputs[0].default_value = (*cor, 1); b = wm.node_tree.nodes.new('ShaderNodeOutputMaterial'); wm.node_tree.links.new(a.outputs[0], b.inputs[0]); w.materials.append(wm); wo.visible_diffuse = wo.visible_glossy = False; return wo
 def photo(s, path, objs, px=800, samples=48, elev=38, azim=0, fill=.86, bg='#efe9df', focal=70):
     import mathutils
     pl = bpy.data.meshes.new('chao'); R = 400; pl.from_pydata([(-R, -R, 0), (R, -R, 0), (R, R, 0), (-R, R, 0)], [], [(0, 1, 2, 3)]); po = bpy.data.objects.new('chao', pl); bpy.context.collection.objects.link(po)
     m = Mat('chao'); pl.materials.append(m.done(bg, .9, spec=.1))
+    wl = horizonte(pl, po) if elev < 30 else None  # câmera baixa vê longe: o chão clareia até virar fundo infinito, sem linha do horizonte
     P = np.concatenate([np.array([o.matrix_world @ v.co for v in o.data.vertices]) for o in objs]); c = (P.min(0) + P.max(0)) / 2
     cam = bpy.data.cameras.new('c'); cam.lens = focal; cam.clip_end = 5000; co = bpy.data.objects.new('c', cam); bpy.context.collection.objects.link(co); s.camera = co
     e, a = math.radians(elev), math.radians(azim); d = np.array([math.cos(e) * math.sin(a), -math.cos(e) * math.cos(a), math.sin(e)]); rot = mathutils.Vector(-d).to_track_quat('-Z', 'Y'); R3 = np.array(rot.to_matrix()); q = (P - c) @ R3; t = 18 / focal
@@ -211,6 +219,7 @@ def photo(s, path, objs, px=800, samples=48, elev=38, azim=0, fill=.86, bg='#efe
     s.render.resolution_x = s.render.resolution_y = px; s.cycles.samples = samples; s.cycles.use_denoising = True; s.view_settings.view_transform = 'Khronos PBR Neutral'; s.view_settings.exposure = 0
     s.cycles.max_bounces = 6; s.render.image_settings.file_format = 'JPEG'; s.render.image_settings.quality = 90; s.render.filepath = path; bpy.ops.render.render(write_still=True)
     bpy.data.objects.remove(po); bpy.data.objects.remove(co)
+    if wl: bpy.data.objects.remove(wl)
 
 # ---------- gravação (bake) e exportação ----------
 def _bake(s, objs, img, kind, samples):
@@ -232,7 +241,7 @@ def export(s, objs, name, out, budget=42000, tex=2048, scale=None, q=88, ao=.32,
     for o in objs + (clear or []):
         bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.transform_apply()
     def tris(o): return sum(len(p.vertices) - 2 for p in o.data.polygons)
-    fix = [o for o in objs if o.name in ('prato', 'louca')]; budget -= sum(tris(o) for o in fix)  # louça fica inteira: borda redonda de verdade
+    fix = [o for o in objs if o.name in ('prato', 'louca', 'rodela')]; budget -= sum(tris(o) for o in fix)  # louça fica inteira: borda redonda de verdade
     T = {o.name: tris(o) for o in objs}; w = {o.name: T[o.name] * (weights or {}).get(o.name, 1) for o in objs if o not in fix}; k = min(1, budget / sum(w.values()))
     for o in objs:
         if o in fix: continue

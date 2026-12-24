@@ -10,11 +10,14 @@ import { useScrollScene } from "./useScroll";
 
 const DISHES = [
   { id: "pizza", src: demoFile("pizza", "glb"), name: "Pizza Calabresa Grande", price: "R$ 74,90", orbit: "0deg 58deg 105%" },
+  { id: "feijoada", src: demoFile("feijoada", "glb"), name: "Feijoada Completa", price: "R$ 59,90", orbit: "0deg 56deg 105%" },
   { id: "x-tudo", src: demoFile("burger-x-tudo", "glb"), name: "X-Tudo", price: "R$ 39,90", orbit: "20deg 72deg 115%" },
   { id: "frango-catupiry", src: demoFile("pizza-frango-catupiry", "glb"), name: "Pizza Frango com Catupiry", price: "R$ 76,90", orbit: "0deg 58deg 105%" },
   { id: "cappuccino", src: demoFile("cappuccino", "glb"), name: "Cappuccino Cremoso", price: "R$ 14,90", orbit: "-20deg 60deg 122%" },
+  { id: "sushi", src: demoFile("sushi", "glb"), name: "Combinado de Sushi", price: "R$ 54,90", orbit: "15deg 58deg 105%" },
   { id: "lasanha", src: demoFile("lasanha", "glb"), name: "Lasanha à Bolonhesa", price: "R$ 62,00", orbit: "0deg 62deg 110%" },
   { id: "shawarma", src: demoFile("shawarma", "glb"), name: "Shawarma de Frango", price: "R$ 34,00", orbit: "0deg 60deg 105%" },
+  { id: "morango-do-amor", src: demoFile("morango-do-amor", "glb"), name: "Morango do Amor", price: "R$ 24,90", orbit: "0deg 66deg 110%" },
   { id: "cheesecake", src: demoFile("cheesecake", "glb"), name: "Cheesecake de Frutas Vermelhas", price: "R$ 22,90", orbit: "25deg 62deg 110%" },
   { id: "acai", src: demoFile("acai", "glb"), name: "Açaí 500 ml", price: "R$ 22,00", orbit: "0deg 72deg 115%" },
   { id: "tiramisu", src: demoFile("tiramisu", "glb"), name: "Tiramisù da Casa", price: "R$ 29,00", orbit: "0deg 64deg 112%" },

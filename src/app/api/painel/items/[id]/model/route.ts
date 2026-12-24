@@ -3,7 +3,7 @@ import { getDB } from "@/lib/db";
 import { ok, fail } from "@/lib/http";
 import { actor } from "@/lib/actor";
 import { advanceGeneration, getItemModel, processAndStore } from "@/lib/modelPipeline";
-import { deleteFile, isOwnFileUrl, readFile } from "@/lib/storage";
+import { deleteFile, isOwnFileUrl, readFile, readPublic } from "@/lib/storage";
 import { meshyEnabled } from "@/lib/meshy";
 
 export const maxDuration = 60;
@@ -75,7 +75,7 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
     const src = row.model_src_url || row.model_glb_url;
     if (!src) return fail("Este prato não tem modelo 3D.");
     try {
-      const buf = await readFile(src);
+      const buf = src.startsWith("/demo/") ? await readPublic(src, req.url) : await readFile(src);
       await processAndStore(row, buf, src, width);
     } catch (e: any) {
       return fail(e?.message || "Não foi possível reajustar.", 500);
@@ -97,7 +97,8 @@ export async function DELETE(req: Request, ctx: { params: Promise<{ id: string }
   const db = await getDB();
   await db.query(
     `UPDATE items SET model_status='nenhum', model_glb_url='', model_usdz_url='', model_src_url='', model_task_id='',
-            model_error='', model_progress=0, model_published=FALSE, model_dims='{}'::jsonb, model_updated_at=NOW()
+            model_error='', model_progress=0, model_published=FALSE, model_dims='{}'::jsonb, model_updated_at=NOW(),
+            image=CASE WHEN model_source='biblioteca' AND image LIKE '/demo/%' THEN '' ELSE image END, model_source=''
       WHERE id=$1`,
     [id]
   );

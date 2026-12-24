@@ -79,6 +79,17 @@ export async function readFile(url: string, maxBytes = 120 * 1024 * 1024): Promi
   return buf;
 }
 
+/** Arquivo de /public: do disco (no computador) ou do próprio site (na Vercel, onde a pasta não vai junto com o servidor). */
+export async function readPublic(url: string, reqUrl: string): Promise<Buffer> {
+  try {
+    return await readFile(url.replace(/\?.*$/, ""));
+  } catch {
+    const r = await fetch(new URL(url, reqUrl));
+    if (!r.ok) throw new Error("Não foi possível abrir o arquivo 3D.");
+    return Buffer.from(await r.arrayBuffer());
+  }
+}
+
 /** Apaga um arquivo (sem erro se já não existir). */
 export async function deleteFile(url: string | null | undefined) {
   if (!url) return;

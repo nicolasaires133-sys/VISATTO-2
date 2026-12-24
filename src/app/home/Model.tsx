@@ -3,6 +3,7 @@
 // Só carrega quando chega perto da tela. A câmera pode ser controlada de fora (rolagem) pelo ref.
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { loadModelViewer } from "@/components/DishViewer";
+import { liteGlb } from "@/lib/demoModels";
 
 export type ModelHandle = { orbit: (theta: number, phi: number, radius: string) => void; el: () => any };
 
@@ -68,7 +69,7 @@ const Model = forwardRef<ModelHandle, Props>(function Model(
       {ready && (
         <model-viewer
           ref={mv}
-          src={src}
+          src={liteGlb(src)}
           alt={alt}
           camera-orbit={orbit}
           {...(autoRotate ? { "auto-rotate": "", "auto-rotate-delay": "0", "rotation-per-second": rotateSpeed } : {})}

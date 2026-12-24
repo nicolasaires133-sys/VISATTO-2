@@ -120,6 +120,7 @@ const D = {
   linkCopied: { pt: "Link do prato copiado", en: "Dish link copied", es: "Enlace copiado" },
   has3d: { pt: "Pratos em 3D", en: "3D dishes", es: "Platos en 3D" },
   explore: { pt: "O que você procura?", en: "What are you looking for?", es: "¿Qué buscas?" },
+  only3d: { pt: "Em 3D", en: "In 3D", es: "En 3D" },
   in3d: { pt: "Disponível em 3D", en: "Available in 3D", es: "Disponible en 3D" },
   youAtTable: { pt: "Você está na Mesa {n}", en: "You're at table {n}", es: "Estás en la mesa {n}" },
   orderForTable: { pt: "Pedido para a Mesa {n}", en: "Order for table {n}", es: "Pedido para la mesa {n}" },

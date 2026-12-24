@@ -198,11 +198,13 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
   const dietOpts = useMemo(() => {
     const seen = new Map<string, string>();
     for (const i of items) for (const tag of i.tags) { const k = norm(tag); if (DIETS.includes(k) && !seen.has(k)) seen.set(k, tag); }
-    return DIETS.filter((d) => seen.has(d)).map((d) => ({ id: d, label: seen.get(d)! }));
-  }, [items]);
+    // "Em 3D" só ajuda quando uma parte do cardápio tem 3D
+    const n3d = items.filter((i) => i.model).length;
+    return [...(n3d >= 2 && n3d < items.length ? [{ id: "3d", label: t("only3d") }] : []), ...DIETS.filter((d) => seen.has(d)).map((d) => ({ id: d, label: seen.get(d)! }))];
+  }, [items, t]);
   const dietLabel = dietOpts.find((d) => d.id === diet)?.label ?? "";
   const fits = useCallback(
-    (i: MenuItem) => !diet || i.tags.some((tag) => norm(tag) === diet || (diet === "vegetariano" && norm(tag) === "vegano")),
+    (i: MenuItem) => !diet || (diet === "3d" ? Boolean(i.model) : i.tags.some((tag) => norm(tag) === diet || (diet === "vegetariano" && norm(tag) === "vegano"))),
     [diet]
   );
   const groups = useMemo(
@@ -213,7 +215,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
       ].filter((g) => g.items.length),
     [categories, items, catName, t, fits]
   );
-  const featured = useMemo(() => items.filter((i) => i.featured && i.available && fits(i)).slice(0, 8), [items, fits]);
+  const featured = useMemo(() => items.filter((i) => (i.featured || i.popular) && i.available && fits(i)).sort((a, b) => Number(!!b.popular) - Number(!!a.popular)).slice(0, 10), [items, fits]);
   // capa sem foto: os pratos mais bonitos da casa (com foto ou 3D primeiro)
   const heroItems = useMemo(() => {
     const pool = items.filter((i) => i.available && i.photo_mode !== "none");

@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, resizeImage } from "@/lib/client";
 import { brl } from "@/lib/format";
+import { CARDAPIOS_MODELO } from "@/lib/cardapiosModelo";
 import { readMenuText } from "@/lib/lerCardapio";
 import { PageHead } from "../ui";
 import { usePainel } from "../ctx";
@@ -32,6 +33,11 @@ export default function Importar() {
     const m = readMenuText(t);
     if (!m.categories.length) return setErr("Não encontramos pratos com preço nesse texto. Coloque um prato por linha, com o preço no fim, como no exemplo.");
     setPreview(m);
+  }
+  // lista pronta: um toque põe na caixa, outro tira; o que a pessoa já escreveu fica
+  function starter(t: string) {
+    setErr("");
+    setText((v) => (v.includes(t) ? v.replace(t, "").replace(/\n{3,}/g, "\n\n").trim() : [v.trim(), t].filter(Boolean).join("\n\n")));
   }
   async function readFile(f?: File) {
     if (!f) return;
@@ -100,9 +106,21 @@ export default function Importar() {
 
       {!preview && mode === "texto" && (
         <div className="card mt-5 p-5">
+          <p className="label" id="imp-modelos">Está começando do zero? Use uma lista de exemplo</p>
+          <div className="mb-5 flex flex-wrap gap-2" role="group" aria-labelledby="imp-modelos">
+            {CARDAPIOS_MODELO.map((m) => {
+              const on = text.includes(m.texto);
+              return (
+                <button key={m.id} type="button" aria-pressed={on} onClick={() => starter(m.texto)} className={`flex h-11 items-center gap-1.5 rounded-full px-4 text-[14px] font-semibold ${on ? "bg-ink text-white" : "bg-black/5 text-ink hover:bg-black/10"}`}>
+                  {on && <Icon name="check" size={16} stroke={2.4} />} {m.nome}
+                </button>
+              );
+            })}
+          </div>
           <label className="label" htmlFor="imp-texto">Lista de pratos</label>
           <textarea id="imp-texto" className="input min-h-64 font-mono text-[14px] leading-relaxed" value={text} onChange={(e) => setText(e.target.value)} placeholder={"PIZZAS\nCalabresa - calabresa, cebola e orégano - 45,90\nMargherita ........ R$ 42,00\n\nBEBIDAS\nCoca-Cola lata 6,00"} />
           <p className="mt-2 text-[13.5px] text-black/60">Um prato por linha, com o preço no fim. Uma linha sem preço vira categoria, ou a descrição do prato de cima.</p>
+          {CARDAPIOS_MODELO.some((m) => text.includes(m.texto)) && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[14px] text-amber-950">Os pratos e preços da lista são só um exemplo. Troque pelos seus antes de salvar.</p>}
           {err && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-[14px] text-red-800">{err}</p>}
           <div className="mt-4 flex flex-wrap gap-2.5">
             <button onClick={() => readText()} disabled={!text.trim()} className="btn-primary h-12 px-6 disabled:opacity-50">Montar cardápio</button>

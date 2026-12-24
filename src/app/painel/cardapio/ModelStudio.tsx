@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { api, formatDims, glbToUsdz, resizeImage, uploadFile } from "@/lib/client";
+import { demoDims, demoFile } from "@/lib/demoModels";
+import { CATEGORIAS, PRATOS } from "@/lib/pratosDemo";
 import { ACAI_SIZES, BURGER_TYPES, PIZZA_FLAVORS, TEMPLATES, guessVariant, variantImage, type TemplateKind } from "@/lib/templates";
 import QRCode from "qrcode";
 import { usePainel } from "../ctx";
@@ -30,7 +32,7 @@ export default function ModelStudio({ itemId, itemName, image, onChanged, team =
   const OWNER_CREATES_3D = team; // só a equipe envia e troca o 3D
   const [info, setInfo] = useState<ModelInfo | null>(null);
   // pizza, açaí e marmita: começa no modelo pronto (não precisa escanear)
-  const [mode, setMode] = useState<"escanear" | "pronto" | "ia" | "arquivo">(() => (team ? "arquivo" : guessTemplate(itemName) ? "pronto" : "escanear"));
+  const [mode, setMode] = useState<"escanear" | "biblioteca" | "pronto" | "ia" | "arquivo">(() => (team ? "biblioteca" : guessTemplate(itemName) ? "pronto" : "escanear"));
   const [scan, setScan] = useState<{ url: string; qr: string; base: string | null } | null>(null);
   const [rescan, setRescan] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
@@ -204,8 +206,8 @@ export default function ModelStudio({ itemId, itemName, image, onChanged, team =
   const widthOk = Number(width.replace(",", ".")) >= 3 && Number(width.replace(",", ".")) <= 150;
   const has3d = (st === "revisar" || st === "pronto") && !!info.model_glb_url;
   const modes = [
-    ...(team ? [] : [{ id: "escanear" as const, label: "Escanear", icon: "video" }]),
-    { id: "pronto" as const, label: "Modelo pronto", icon: "cube" },
+    ...(team ? [{ id: "biblioteca" as const, label: "Biblioteca", icon: "cube" }] : [{ id: "escanear" as const, label: "Escanear", icon: "video" }]),
+    { id: "pronto" as const, label: team ? "Na embalagem" : "Modelo pronto", icon: team ? "bag" : "cube" },
     ...(info.meshyEnabled ? [{ id: "ia" as const, label: "IA por fotos", icon: "sparkle" }] : []),
     { id: "arquivo" as const, label: "Arquivo 3D", icon: "upload" },
   ];
@@ -293,7 +295,7 @@ export default function ModelStudio({ itemId, itemName, image, onChanged, team =
 
           <div className="flex flex-wrap gap-2">
             {OWNER_CREATES_3D && !rescan && (
-              <button type="button" disabled={!!busy} onClick={() => { setRescan(true); setMode("arquivo"); }} className="btn-ghost">
+              <button type="button" disabled={!!busy} onClick={() => { setRescan(true); setMode("biblioteca"); }} className="btn-ghost">
                 <Icon name="refresh" size={17} /> Trocar o 3D
               </button>
             )}
@@ -372,6 +374,8 @@ export default function ModelStudio({ itemId, itemName, image, onChanged, team =
                 </button>
               )}
             </div>
+          ) : mode === "biblioteca" ? (
+            <Biblioteca itemId={itemId} itemName={itemName} onDone={async () => { await load(); setRescan(false); onChanged?.(); }} />
           ) : mode === "pronto" ? (
             <TemplatePicker
               itemId={itemId}
@@ -571,6 +575,62 @@ function TemplatePicker({ itemId, itemName, onDone }: { itemId: string; itemName
       <button type="button" onClick={create} disabled={busy} className="btn-primary h-12 w-full">
         {busy ? "Criando o 3D..." : "Criar o 3D"}
       </button>
+    </div>
+  );
+}
+
+/** Biblioteca da equipe: pratos já prontos em 3D. Escolhe o mais parecido, ajusta a largura e confere antes de publicar. */
+function Biblioteca({ itemId, itemName, onDone }: { itemId: string; itemName: string; onDone: () => Promise<void> }) {
+  const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const score = (id: string) => { const w = plain(itemName).split(/[^a-z0-9]+/).filter((x) => x.length > 2); const n = plain(`${id} ${PRATOS[id].name}`); return w.filter((x) => n.includes(x)).length; };
+  const [q, setQ] = useState("");
+  const [near] = useState(() => Object.keys(PRATOS).map((id) => [id, score(id)] as const).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 4).map((x) => x[0]));
+  const [sel, setSel] = useState(near[0] ?? "");
+  const [w, setW] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const groups = [...(near.length && !q.trim() ? [{ id: "parecidos", nome: "Mais parecidos com este prato", icone: "", pratos: near }] : []), ...CATEGORIAS].map((c) => ({ ...c, pratos: c.pratos.filter((id) => plain(`${PRATOS[id].name} ${c.nome}`).includes(plain(q.trim()))) })).filter((c) => c.pratos.length);
+  const dims = sel ? demoDims(PRATOS[sel].file) : null;
+  async function use() {
+    setErr("");
+    setBusy(true);
+    try {
+      await api(`/api/painel/items/${itemId}/model/biblioteca`, { body: { prato: sel, width_cm: w || undefined } });
+      await onDone();
+    } catch (e: any) {
+      setErr(e.message);
+    }
+    setBusy(false);
+  }
+  return (
+    <div className="space-y-4">
+      <p className="text-[14px] text-black/65">Escolha um prato pronto que seja <b>igual ou muito parecido</b> com o do restaurante. Se for diferente, faça um 3D sob medida e envie em Arquivo 3D. Se o prato não tiver foto, a imagem do 3D entra no lugar.</p>
+      <input className="input" type="search" aria-label="Buscar na biblioteca" placeholder="Buscar na biblioteca" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="max-h-[360px] space-y-4 overflow-y-auto rounded-2xl bg-cream p-3" role="radiogroup" aria-label="Pratos da biblioteca">
+        {groups.length === 0 && <p className="py-8 text-center text-[14px] text-black/60">Nenhum prato com esse nome.</p>}
+        {groups.map((c) => (
+          <div key={c.id}>
+            <p className="mb-1.5 text-[13.5px] font-bold">{c.nome}</p>
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+              {c.pratos.map((id) => (
+                <button key={id} type="button" role="radio" aria-checked={sel === id} onClick={() => { setSel(id); setW(""); }} className={`overflow-hidden rounded-xl bg-white text-left ring-1 ${sel === id ? "ring-2 ring-ink" : "ring-black/10"}`}>
+                  <img src={demoFile(PRATOS[id].file, "jpg")} alt="" loading="lazy" className="aspect-square w-full bg-[#efe9e0] object-cover" />
+                  <span className="block px-2 py-1.5 text-[12.5px] font-semibold leading-tight">{PRATOS[id].short || PRATOS[id].name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      {dims && (
+        <div className="max-w-64">
+          <label className="label" htmlFor="bib-w">Largura no restaurante (cm)</label>
+          <input id="bib-w" className="input" inputMode="decimal" value={w} onChange={(e) => setW(e.target.value)} placeholder={String(dims.w).replace(".", ",")} />
+          <p className="mt-1.5 text-[13px] text-black/60">Conte o prato ou a tábua. Vazio usa {String(dims.w).replace(".", ",")} cm.</p>
+        </div>
+      )}
+      {err && <Notice tone="error">{err}</Notice>}
+      <button type="button" onClick={use} disabled={busy || !sel} className="btn-primary h-12 w-full">{busy ? "Colocando no cardápio..." : sel ? `Usar ${PRATOS[sel].short || PRATOS[sel].name}` : "Escolha um prato"}</button>
     </div>
   );
 }
