@@ -1,5 +1,5 @@
 // Prévia: o cardápio de exemplo com o nome e a cor de quem está conhecendo o Visatto. Fica só no link; nada é gravado.
-export type Previa = { casa: string; cor: string };
+export type Previa = { casa: string; cor: string; ui?: string };
 export const CORES = ["#c0392b", "#d9480f", "#b7791f", "#2f7d4f", "#0f766e", "#1d4ed8", "#6d28d9", "#be185d", "#1f2937"];
 
 /** Nome de restaurante: letras, números e pontuação comum. Sem links nem endereços. */
@@ -12,4 +12,4 @@ export function lerPrevia(casa: unknown, cor: unknown): Previa | null {
   const c = lerCasa(casa);
   return c ? { casa: c, cor: lerCor(cor) } : null;
 }
-export const linkPrevia = (slug: string, p: Previa, mesa = true) => `/r/${slug}?casa=${encodeURIComponent(p.casa)}${p.cor ? `&cor=${p.cor.slice(1)}` : ""}${mesa ? "&mesa=7" : ""}`;
+export const linkPrevia = (slug: string, p: Previa, mesa = true) => `/r/${slug}?casa=${encodeURIComponent(p.casa)}${p.cor ? `&cor=${p.cor.slice(1)}` : ""}${p.ui ? `&ui=${p.ui}` : ""}${mesa ? "&mesa=7" : ""}`;

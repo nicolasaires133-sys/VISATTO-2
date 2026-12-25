@@ -46,6 +46,24 @@ export async function api<T = any>(url: string, opts: { method?: string; body?: 
 }
 
 /** Reduz a foto no próprio celular antes de enviar (economiza banco e deixa o cardápio rápido). */
+/** Logo em quadrado, sem cortar: completa com a cor da beirada. Logo clara com fundo transparente ganha fundo escuro para não sumir. */
+export async function logoQuadrada(file: File, S = 512): Promise<string> {
+  const img = await createImageBitmap(file).catch(() => null);
+  if (!img) return resizeImage(file, S, 0.9);
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = S;
+  const x = cv.getContext("2d", { willReadFrequently: true })!, k = S / Math.max(img.width, img.height), w = img.width * k, h = img.height * k;
+  x.drawImage(img, (S - w) / 2, (S - h) / 2, w, h);
+  const px = x.getImageData(0, 0, S, S).data, canto = (Math.ceil((S - h) / 2 + 2) * S + Math.ceil((S - w) / 2 + 2)) * 4;
+  let n = 0, clara = 0;
+  for (let i = 0; i < px.length; i += 40) if (px[i + 3] > 128) { n++; if (px[i] + px[i + 1] + px[i + 2] > 660) clara++; }
+  const solido = px[canto + 3] > 240;
+  x.globalCompositeOperation = "destination-over";
+  x.fillStyle = solido ? `rgb(${px[canto]},${px[canto + 1]},${px[canto + 2]})` : n && clara / n > 0.8 ? "#1c212c" : "#ffffff";
+  x.fillRect(0, 0, S, S);
+  return cv.toDataURL("image/jpeg", 0.9);
+}
+
 export function resizeImage(file: File, maxSide = 800, quality = 0.78): Promise<string> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -57,7 +75,10 @@ export function resizeImage(file: File, maxSide = 800, quality = 0.78): Promise<
       const canvas = document.createElement("canvas");
       canvas.width = w;
       canvas.height = h;
-      canvas.getContext("2d")!.drawImage(img, 0, 0, w, h);
+      const x = canvas.getContext("2d")!;
+      x.fillStyle = "#ffffff"; // PNG com fundo transparente não pode virar foto de fundo preto
+      x.fillRect(0, 0, w, h);
+      x.drawImage(img, 0, 0, w, h);
       URL.revokeObjectURL(url);
       resolve(canvas.toDataURL("image/jpeg", quality));
     };

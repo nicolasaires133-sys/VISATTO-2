@@ -110,15 +110,16 @@ async function createCasa(c: Casa) {
   const db = await getDB();
   const [has] = await db.query<{ id: string }>(`SELECT id FROM restaurants WHERE slug=$1`, [c.slug]);
   if (has) {
+    await db.query(`UPDATE restaurants SET menu_ui=$2 WHERE id=$1 AND COALESCE(menu_ui,'')=''`, [has.id, c.ui]);
     await db.query(`UPDATE restaurants SET booking = booking || '{"fila":true}'::jsonb WHERE id=$1 AND NOT (booking ? 'fila')`, [has.id]);
     return freshModels(db, has.id);
   }
   const rid = newId(), hash = await bcrypt.hash(Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url"), 10);
   await db.tx(async (t) => {
     const made = await t.query(
-      `INSERT INTO restaurants (id, slug, name, email, password_hash, address, primary_color, plan, cover_url, menu_theme, menu_style, surface, loyalty, booking, delivery_fee_cents, min_order_cents, pickup_enabled, wifi_name, wifi_pass)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,'demo',$8,$9,$10,$11,$12::jsonb,$13::jsonb,700,3000,TRUE,'Clientes','exemplo2027') ON CONFLICT DO NOTHING RETURNING id`,
-      [rid, c.slug, c.nome, `demo-${c.slug}@visatto.invalid`, hash, c.endereco, c.cor, c.capa, c.tema, c.estilo, c.mesa, JSON.stringify({ on: true, goal: 8, min_cents: 2000, reward: c.premio }), JSON.stringify(RESERVA)]
+      `INSERT INTO restaurants (id, slug, name, email, password_hash, address, primary_color, plan, cover_url, menu_theme, menu_style, surface, loyalty, booking, delivery_fee_cents, min_order_cents, pickup_enabled, wifi_name, wifi_pass, menu_ui)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'demo',$8,$9,$10,$11,$12::jsonb,$13::jsonb,700,3000,TRUE,'Clientes','exemplo2027',$14) ON CONFLICT DO NOTHING RETURNING id`,
+      [rid, c.slug, c.nome, `demo-${c.slug}@visatto.invalid`, hash, c.endereco, c.cor, c.capa, c.tema, c.estilo, c.mesa, JSON.stringify({ on: true, goal: 8, min_cents: 2000, reward: c.premio }), JSON.stringify(RESERVA), c.ui]
     );
     if (!made.length) return; // outra máquina criou primeiro
     const ids = new Map<string, string>();
@@ -340,6 +341,7 @@ async function applyOptions(db: Awaited<ReturnType<typeof getDB>>, rid: string) 
 
 /** Legendas, etiquetas e um prato "sem foto" no exemplo (só onde o dono ainda não mexeu). */
 async function applyExtras(db: Awaited<ReturnType<typeof getDB>>, rid: string) {
+  await db.query(`UPDATE restaurants SET menu_ui='marca', brand2=CASE WHEN brand2='' THEN '#e9b44c' ELSE brand2 END WHERE id=$1 AND COALESCE(menu_ui,'')=''`, [rid]);
   const captions: [string, string][] = [
     ["Pizza Margherita Grande", "A clássica italiana · massa de fermentação natural"],
     ["Pizza Calabresa Grande", "Calabresa artesanal defumada aqui na casa"],

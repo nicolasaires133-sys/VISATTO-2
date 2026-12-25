@@ -4,6 +4,7 @@ import { after } from "next/server";
 import { notFound } from "next/navigation";
 import CustomerApp from "./CustomerApp";
 import { publicMenu, wifiOf } from "@/lib/menu";
+import { lerInterface } from "@/lib/interfaces";
 import { lerPrevia } from "@/lib/previa";
 import { ensureDemoOnce, DEMOS } from "@/lib/demo";
 
@@ -14,7 +15,7 @@ const menuOf = cache((slug: string) => publicMenu(slug));
 
 type Props = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ mesa?: string; modo?: string; prato?: string; equipe?: string; totem?: string; casa?: string; cor?: string }>;
+  searchParams: Promise<{ mesa?: string; modo?: string; prato?: string; equipe?: string; totem?: string; casa?: string; cor?: string; ui?: string; ver?: string }>;
 };
 
 // Título e descrição que aparecem quando o link do cardápio é colado no WhatsApp ou no Instagram
@@ -69,5 +70,6 @@ export default async function Page(props: Props) {
   // prévia com o nome de quem está conhecendo o Visatto: só nos exemplos, só neste link
   const previa = DEMOS.includes(slug) ? lerPrevia(sp.casa, sp.cor) : null;
   if (previa) Object.assign(menu.restaurant, { name: previa.casa, address: "", logo_url: "", ...(previa.cor ? { primary_color: previa.cor } : {}) });
-  return <CustomerApp previa={previa} wifi={wifi} slug={slug} mesa={mesa} modo={sp.modo ?? ""} prato={sp.prato ?? ""} equipe={sp.equipe === "1" && !!mesa} totem={sp.totem === "1" && !!mesa} initial={JSON.parse(JSON.stringify(menu))} />;
+  if (previa && sp.ui) Object.assign(menu.restaurant, { menu_ui: lerInterface(sp.ui), brand2: "", ...(sp.ui === "revista" && menu.restaurant.menu_style === "moderno" ? { menu_style: "elegante" } : {}) });
+  return <CustomerApp olhar={sp.ver === "painel"} previa={previa} wifi={wifi} slug={slug} mesa={mesa} modo={sp.modo ?? ""} prato={sp.prato ?? ""} equipe={sp.equipe === "1" && !!mesa} totem={sp.totem === "1" && !!mesa} initial={JSON.parse(JSON.stringify(menu))} />;
 }

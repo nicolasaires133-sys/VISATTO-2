@@ -6,6 +6,7 @@ import { searchMenu } from "@/lib/search";
 import Stamps from "./Stamps";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
+import { lerInterface, vistaDe, type Vista } from "@/lib/interfaces";
 import { api } from "@/lib/client";
 import Icon from "@/components/Icon";
 import { basePrice, hasRequired, picksKey, priceWith, promoActive, type Picks } from "@/lib/options";
@@ -54,7 +55,7 @@ function flyToBag(from: Element | null, color: string) {
   try { navigator.vibrate?.(12); } catch {}
   if (!from || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const a = from.getBoundingClientRect();
-  const bag = document.querySelector("[data-bag]")?.getBoundingClientRect();
+  const bag = Array.from(document.querySelectorAll("[data-bag]")).map((x) => x.getBoundingClientRect()).find((x) => x.width > 0);
   const tx = bag ? bag.left + 34 : window.innerWidth - 60, ty = bag ? bag.top + bag.height / 2 : window.innerHeight - 44;
   const x0 = a.left + a.width / 2, y0 = a.top + a.height / 2;
   const dot = document.createElement("div");
@@ -74,7 +75,7 @@ function flyToBag(from: Element | null, color: string) {
   setTimeout(() => dot.remove(), 900);
 }
 
-export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = false, totem = false, previa = null, wifi = null, initial }: { slug: string; mesa: string; modo: string; prato?: string; equipe?: boolean; totem?: boolean; previa?: import("@/lib/previa").Previa | null; wifi?: { name: string; pass: string } | null; initial: MenuData }) {
+export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = false, totem = false, previa = null, wifi = null, olhar = false, initial }: { slug: string; mesa: string; modo: string; prato?: string; equipe?: boolean; totem?: boolean; previa?: import("@/lib/previa").Previa | null; wifi?: { name: string; pass: string } | null; /** tela de Aparência do painel: mostra o que ainda não foi salvo e não conta visita */ olhar?: boolean; initial: MenuData }) {
   // pedido lançado pela equipe: sacola e histórico separados por mesa, sem misturar com outro cliente
   const K = equipe ? `${slug}:equipe:${mesa}` : totem ? `${slug}:totem` : slug;
   const [big, setBig] = useBigText();
@@ -93,7 +94,9 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
   const [table, setTable] = useState(mesa);
   // abriu pelo QR da mesa: o cardápio já fica na mesa certa (sem entrega no meio do caminho)
   const fromQr = Boolean(mesa) && Boolean(initial.restaurant.dine_in_enabled);
-  useMenuTheme(initial.restaurant.menu_theme);
+  const [look, setLook] = useState<Partial<MenuData["restaurant"]>>({});
+  const [allCats, setAllCats] = useState(false);
+  const [who, setWho] = useState("");
   const [activeCat, setActiveCat] = useState("");
   const [detail, setDetail] = useState<MenuItem | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
@@ -164,7 +167,8 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
       api<{ stamps: number; goal: number; ready: boolean }>(`/api/r/${slug}/fidelidade?tel=${encodeURIComponent(tel)}`).then(setCard).catch(() => {});
     loaded.current = true;
     const tick = setInterval(() => setNow(Date.now()), 60_000);
-    fetch(`/api/r/${slug}/events`, {
+    setWho(equipe || totem || olhar ? "" : (store<{ name?: string }>("gia:customer", {}).name ?? "").trim().split(/\s+/)[0].slice(0, 20));
+    if (!olhar) fetch(`/api/r/${slug}/events`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type: "visit", sessionId: sid }),
@@ -193,7 +197,25 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
     if (loaded.current) save(`gia:${K}:chat`, chat.slice(-30));
   }, [chat, slug]);
 
-  const { restaurant: r, categories, items } = data;
+  // o painel manda as escolhas de aparência antes de salvar (só da mesma origem, só estes campos)
+  useEffect(() => {
+    if (!olhar) return;
+    const f = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin || !e.data?.aparencia) return;
+      const a = e.data.aparencia, o: Record<string, string> = {};
+      for (const k of ["menu_ui", "menu_theme", "menu_style", "primary_color", "brand2", "logo_url", "cover_url", "surface"]) if (typeof a[k] === "string") o[k] = a[k];
+      // sem animação de troca aqui: dentro de um quadro, trocas seguidas derrubam a aba no Chrome
+      setLook(o);
+    };
+    window.addEventListener("message", f);
+    window.parent.postMessage({ cardapioPronto: true }, window.location.origin);
+    return () => window.removeEventListener("message", f);
+  }, [olhar]);
+  const { categories, items } = data;
+  const r = useMemo(() => ({ ...data.restaurant, ...look }), [data.restaurant, look]);
+  useMenuTheme(r.menu_theme);
+  const ui = lerInterface(r.menu_ui), vista = vistaDe(ui);
+  const topo = ui === "marca" || ui === "revista" ? "centro" : ui === "vitrine" ? "foto" : "cartao";
   const t = useMemo(() => makeT(lang), [lang]);
   // leitor de tela fala no idioma escolhido
   useEffect(() => {
@@ -307,6 +329,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
   }, [activeCat]);
 
   function track(type: "view3d" | "ar", itemId: string) {
+    if (olhar) return;
     fetch(`/api/r/${slug}/events`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -371,35 +394,8 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
   ];
   const canCall = r.dine_in_enabled && channel === "mesa" && !totem;
 
-  return (
-    <main data-estilo={r.menu_style || "moderno"} className="mx-auto min-h-dvh max-w-2xl bg-white pb-32 sm:my-0" style={{ ["--color-brand" as any]: color, ["--accent-light" as any]: color, ["--accent-dark" as any]: readableOnDark(color) }}>
-      {previa && (
-        <div className="flex items-center gap-3 px-4 py-2.5" style={{ background: "#141b2d", color: "#fff" }}>
-          <p className="min-w-0 flex-1 fs-13.5 leading-snug"><b>Prévia: {previa.casa}.</b> Os pratos são de exemplo.</p>
-          <a target="_top" href={`/cadastro?casa=${encodeURIComponent(previa.casa)}${previa.cor ? `&cor=${previa.cor.slice(1)}` : ""}&exemplo=${slug}`} className="inline-flex min-h-10 shrink-0 items-center rounded-full px-3.5 fs-13.5 font-bold" style={{ background: "#fff", color: "#141b2d" }}>Quero este</a>
-        </div>
-      )}
-      {offline && <p role="status" className="sticky top-0 z-30 bg-amber-100 px-4 py-2.5 text-center fs-14 font-semibold text-amber-950">{t("offline")}</p>}
-      {equipe && (
-        <p className="flex items-center justify-between gap-3 bg-[#172033] px-4 py-2.5 fs-14 font-semibold text-white">
-          <span>Pedido lançado pela equipe · Mesa {mesa}</span>
-          <a href="/painel" className="shrink-0 underline underline-offset-2">Voltar ao painel</a>
-        </p>
-      )}
-      <header className="relative">
-        {/* capa: a foto da loja; sem foto, um mosaico com os pratos da casa */}
-        <div className="relative h-[168px] overflow-hidden bg-ink">
-          {r.cover_url ? (
-            <img src={mini(r.cover_url)} alt="" fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
-          ) : (
-            <div className="grid h-full grid-cols-3" aria-hidden>
-              {heroItems.map((i) => (
-                <Thumb key={i.id} item={i} icon={catIcon.get(i.category_id ?? "")} art={0.82} className="h-full w-full" />
-              ))}
-            </div>
-          )}
-          <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/35 via-black/5 to-black/45" />
-          <button type="button" aria-pressed={big} onClick={() => setBig(!big)} className={`absolute left-4 top-4 inline-flex h-9 items-center gap-1.5 rounded-full px-3 fs-13 font-bold ring-1 ring-white/20 backdrop-blur transition-colors ${big ? "bg-white text-ink" : "bg-black/45 text-white"}`}>
+  const controles = <>
+          <button type="button" aria-pressed={big} onClick={() => setBig(!big)} className={`absolute left-4 top-4 inline-flex h-9 items-center gap-1.5 rounded-full px-3 fs-13 font-bold ring-1 ring-white/20 backdrop-blur transition-colors ${big ? "bg-[#ffffff] text-[#172033]" : "bg-black/60 text-white"}`}>
             <span aria-hidden className="fs-16 leading-none">A+</span> {t("bigText")}
           </button>
           {langs.length > 0 && (
@@ -409,29 +405,16 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
               ))}
             </div>
           )}
-        </div>
-
-        {/* cartão da loja, por cima da capa */}
-        <div className="relative z-[1] mx-4 -mt-12 rounded-[26px] bg-white p-4 shadow-[0_18px_40px_-24px_rgba(23,32,51,0.45)] ring-1 ring-black/[0.06]">
-          <div className="flex items-start gap-3.5">
-            {r.logo_url ? (
-              <img src={r.logo_url} alt={`Logo ${r.name}`} className="-mt-10 h-[72px] w-[72px] shrink-0 rounded-[20px] bg-white object-cover shadow-md ring-4 ring-white" />
-            ) : (
-              <span className="-mt-10 grid h-[72px] w-[72px] shrink-0 place-items-center rounded-[20px] font-display fs-30 font-extrabold text-white shadow-md ring-4 ring-white" style={{ background: color }} aria-hidden>
-                {r.name.trim().charAt(0).toUpperCase()}
-              </span>
-            )}
-            <div className="min-w-0 flex-1">
-              <h1 className="font-display fs-26 font-extrabold leading-[1.05]">{r.name}</h1>
-              {r.address && (
-                <p className="mt-1 flex items-start gap-1 fs-13.5 text-black/60">
-                  <Icon name="pin" size={15} className="mt-0.5 shrink-0" />
-                  <span className="line-clamp-2">{r.address}</span>
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+    </>;
+  const logo = (cls: string, extra = "") => r.logo_url
+    ? <img src={r.logo_url} alt={`Logo ${r.name}`} className={`bg-[#ffffff] object-cover shadow-md ${extra} ${cls}`} />
+    : <span className={`logo-letra grid place-items-center font-display font-extrabold text-white shadow-md ${extra} ${cls}`} style={{ background: color }} aria-hidden>{r.name.trim().charAt(0).toUpperCase()}</span>;
+  const endereco = (cls: string) => r.address ? (
+    <p className={`endereco mt-1 flex items-start gap-1 fs-13.5 ${cls}`}><Icon name="pin" size={15} className="mt-0.5 shrink-0" /><span className="line-clamp-2">{r.address}</span></p>
+  ) : null;
+  // quem já pediu aqui é recebido pelo nome (guardado só no aparelho da pessoa)
+  const saudacao = who ? <p className="mt-1 fs-14.5 font-semibold">{t("welcomeBack", { n: who })}</p> : null;
+  const chips = <div className="chips flex flex-wrap items-center gap-2">
             {hoursNow.label && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.05] px-2.5 py-1 fs-12.5 font-semibold text-black/75">
                 <span className={`h-2 w-2 rounded-full ${hoursNow.open ? "bg-emerald-500" : "bg-red-500"}`} aria-hidden />
@@ -448,13 +431,13 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
                 <Icon name="wifi" size={14} stroke={2} /> Wi-Fi
               </button>
             )}
-          </div>
-          {fromQr ? (
-            <p className="mt-3 flex items-center gap-2 rounded-2xl px-3.5 py-2.5 fs-15 font-bold text-white" style={{ background: "#172033" }}>
+          </div>;
+  const modoPedido = fromQr ? (
+            <p className="na-mesa flex items-center justify-center gap-2 rounded-2xl px-3.5 py-2.5 fs-15 font-bold text-white" style={{ background: "#172033" }}>
               <Icon name="table" size={18} /> {t("youAtTable", { n: table })}
             </p>
           ) : (r.dine_in_enabled || r.delivery_enabled || r.pickup_enabled) && (
-            <div className="mt-3 flex rounded-2xl bg-black/[0.05] p-1 fs-13.5 font-semibold" role="tablist" aria-label={t("howOrder")}>
+            <div className="modos flex rounded-2xl bg-black/[0.05] p-1 fs-13.5 font-semibold" role="tablist" aria-label={t("howOrder")}>
               {r.dine_in_enabled && (
                 <button role="tab" aria-selected={channel === "mesa"} onClick={() => setChannel("mesa")} className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 transition-colors duration-200 ${channel === "mesa" ? "bg-white text-ink shadow-sm" : "text-black/60"}`}>
                   <Icon name="table" size={16} />
@@ -468,10 +451,97 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
                 </button>
               )}
             </div>
-          )}
-        </div>
+          );
 
-        <div className="space-y-3 px-4 pb-3 pt-3">
+  return (
+    <main data-estilo={r.menu_style || "moderno"} data-ui={ui} className="mx-auto min-h-dvh max-w-2xl bg-white pb-32 sm:my-0 md:max-w-none" style={{ ["--color-brand" as any]: color, ["--accent-light" as any]: color, ["--accent-dark" as any]: readableOnDark(color), ["--cor2" as any]: r.brand2 || `color-mix(in srgb, ${color} 55%, white)` }}>
+      {ui === "vidro" && <div aria-hidden className="vidro-fundo"><i style={{ backgroundImage: r.cover_url ? `url("${mini(r.cover_url).replace(/["\\]/g, "")}")` : undefined }} /></div>}
+      {previa && (
+        <div className="flex items-center gap-3 px-4 py-2.5" style={{ background: "#141b2d", color: "#fff" }}>
+          <p className="min-w-0 flex-1 fs-13.5 leading-snug"><b>Prévia: {previa.casa}.</b> Os pratos são de exemplo.</p>
+          <a target="_top" href={`/cadastro?casa=${encodeURIComponent(previa.casa)}${previa.cor ? `&cor=${previa.cor.slice(1)}` : ""}&exemplo=${slug}&ui=${ui}`} className="inline-flex min-h-10 shrink-0 items-center rounded-full px-3.5 fs-13.5 font-bold" style={{ background: "#fff", color: "#141b2d" }}>Quero este</a>
+        </div>
+      )}
+      {offline && <p role="status" className="sticky top-0 z-30 bg-amber-100 px-4 py-2.5 text-center fs-14 font-semibold text-amber-950">{t("offline")}</p>}
+      {equipe && (
+        <p className="flex items-center justify-between gap-3 bg-[#172033] px-4 py-2.5 fs-14 font-semibold text-white">
+          <span>Pedido lançado pela equipe · Mesa {mesa}</span>
+          <a href="/painel" className="shrink-0 underline underline-offset-2">Voltar ao painel</a>
+        </p>
+      )}
+      <header className="relative">
+        {topo === "centro" ? (
+          /* Da marca: um campo inteiro na cor da casa. Revista: a mesma ordem, em papel claro. */
+          <div className={`topo-centro relative overflow-hidden px-5 pb-6 pt-16 text-center ${ui === "marca" ? "na-cor" : ""}`}>
+            {ui === "marca" && r.cover_url && <img src={mini(r.cover_url)} alt="" fetchPriority="high" decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-20 mix-blend-luminosity" />}
+            {controles}
+            <div className="relative mx-auto max-w-xl">
+              {logo("mx-auto h-[104px] w-[104px] rounded-[30px] fs-44", "logo-centro")}
+              <h1 className="mt-4 text-balance font-display fs-34 font-extrabold leading-[1.02]">{r.name}</h1>
+              {endereco("justify-center")}
+              {saudacao}
+              <div className="mt-4 [&>.chips]:justify-center">{chips}</div>
+              <div className="mx-auto mt-4 max-w-md">{modoPedido}</div>
+            </div>
+          </div>
+        ) : topo === "foto" ? (
+          /* Vitrine: a foto da casa toma o topo e o nome vai por cima dela */
+          <>
+            <div className="relative h-[300px] overflow-hidden bg-ink md:h-[420px]">
+              {r.cover_url ? (
+              <img src={mini(r.cover_url)} alt="" fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
+            ) : (
+              <div className="grid h-full grid-cols-3" aria-hidden>
+                {heroItems.map((i) => (
+                  <Thumb key={i.id} item={i} icon={catIcon.get(i.category_id ?? "")} art={0.82} className="h-full w-full" />
+                ))}
+              </div>
+            )}
+              <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-black/10 to-black/85" />
+              {controles}
+              <div className="absolute inset-x-0 bottom-0 mx-auto flex max-w-[1400px] items-end gap-4 p-5 text-white lg:px-8 lg:pb-8">
+                {logo("h-[76px] w-[76px] shrink-0 rounded-[22px] fs-30", "ring-2 ring-white/85")}
+                <div className="min-w-0 flex-1 pb-0.5">
+                  <h1 className="text-balance font-display fs-32 font-extrabold leading-[1.02] md:text-[52px]">{r.name}</h1>
+                  {endereco("text-white/85")}
+                  {saudacao}
+                </div>
+              </div>
+            </div>
+            <div className="mx-auto max-w-[1400px] space-y-3 px-5 pt-4 md:flex md:items-center md:justify-between md:gap-6 md:space-y-0 lg:px-8">{chips}<div className="md:min-w-[320px]">{modoPedido}</div></div>
+          </>
+        ) : (
+          <>
+            {/* capa: a foto da loja; sem foto, um mosaico com os pratos da casa */}
+            <div className="relative h-[168px] overflow-hidden bg-ink md:h-[280px]">
+              {r.cover_url ? (
+              <img src={mini(r.cover_url)} alt="" fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
+            ) : (
+              <div className="grid h-full grid-cols-3" aria-hidden>
+                {heroItems.map((i) => (
+                  <Thumb key={i.id} item={i} icon={catIcon.get(i.category_id ?? "")} art={0.82} className="h-full w-full" />
+                ))}
+              </div>
+            )}
+              <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/35 via-black/5 to-black/45" />
+              {controles}
+            </div>
+            {/* cartão da loja, por cima da capa */}
+            <div className="painel-vidro relative z-[1] mx-4 -mt-12 rounded-[26px] bg-white p-4 shadow-[0_18px_40px_-24px_rgba(23,32,51,0.45)] ring-1 ring-black/[0.06] md:mx-auto md:max-w-[760px] md:p-6">
+              <div className="flex items-start gap-3.5">
+                {logo("-mt-10 h-[72px] w-[72px] shrink-0 rounded-[20px] fs-30", "ring-4 ring-white")}
+                <div className="min-w-0 flex-1">
+                  <h1 className="font-display fs-26 font-extrabold leading-[1.05]">{r.name}</h1>
+                  {endereco("text-black/60")}
+                  {saudacao}
+                </div>
+              </div>
+              <div className="mt-3 space-y-3">{chips}{modoPedido}</div>
+            </div>
+          </>
+        )}
+
+        <div className="atalhos space-y-3 px-4 pb-3 pt-3 md:mx-auto md:grid md:max-w-[1400px] md:auto-rows-fr md:grid-cols-[repeat(auto-fit,minmax(300px,1fr))] md:gap-3 md:space-y-0 md:px-5 lg:px-8 lg:pt-5">
           {paused && (
             <p className="flex gap-2 rounded-2xl bg-amber-50 p-3.5 fs-14 text-amber-950 ring-1 ring-amber-200/60">
               <Icon name="pause" size={18} className="mt-0.5" />
@@ -543,8 +613,9 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
 
       </header>
 
-      {/* Busca + categorias */}
-      <nav className="sticky top-0 z-10 border-b border-line bg-white/95 backdrop-blur" aria-label="Categorias">
+      {/* No celular: barra de categorias em cima. No computador: categorias à esquerda, pratos no meio e o pedido à direita. */}
+      <div className={`lg:mx-auto lg:grid lg:max-w-[1400px] lg:gap-6 lg:px-8 ${paused || totem ? "lg:grid-cols-[230px_minmax(0,1fr)]" : "lg:grid-cols-[230px_minmax(0,1fr)] xl:grid-cols-[230px_minmax(0,1fr)_310px]"}`}>
+      <nav className="barra-cats sticky top-0 z-10 border-b border-line bg-white/95 backdrop-blur lg:top-4 lg:mt-6 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto lg:border-0 lg:bg-transparent lg:backdrop-blur-none" aria-label="Categorias">
         {searching ? (
           <div className="flex items-center gap-2 px-5 py-2.5">
             <label className="flex h-11 flex-1 items-center gap-2 rounded-full bg-[#efefeb] px-4">
@@ -555,18 +626,21 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
             <button onClick={() => { setSearching(false); setQuery(""); }} className="px-1 fs-14.5 font-semibold">{t("cancel")}</button>
           </div>
         ) : (
-          <div className="flex items-center">
-            <button onClick={() => setSearching(true)} aria-label={t("search")} className="ml-3 grid h-11 w-11 shrink-0 place-items-center rounded-full">
-              <Icon name="search" size={21} />
+          <div className="flex items-center lg:flex-col lg:items-stretch">
+            <button onClick={() => setSearching(true)} aria-label={t("search")} className="ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-full lg:mb-2 lg:ml-0 lg:flex lg:w-full lg:justify-start lg:gap-2.5 lg:bg-[#efefeb] lg:px-4">
+              <Icon name="search" size={21} /><span aria-hidden className="hidden fs-14.5 font-semibold lg:inline">{t("search")}</span>
             </button>
-            <div ref={tabsRef} className="no-scrollbar flex flex-1 gap-1.5 overflow-x-auto py-3 pl-1 pr-5">
+            {groups.length > 3 && (
+              <button onClick={() => setAllCats(true)} aria-label={t("allCats")} className="grid h-11 w-10 shrink-0 place-items-center rounded-full lg:hidden"><Icon name="grid" size={20} /></button>
+            )}
+            <div ref={tabsRef} className="no-scrollbar flex flex-1 gap-1.5 overflow-x-auto py-3 pl-2 pr-5 [mask-image:linear-gradient(90deg,transparent,#000_10px)] lg:[mask-image:none] lg:flex-col lg:gap-1 lg:overflow-visible lg:p-0">
               {diet && (
                 <button onClick={() => setDiet("")} aria-label={t("clearFilter", { f: dietLabel })} className="flex shrink-0 items-center gap-1 rounded-full px-3 py-2 fs-14 font-semibold text-white" style={{ background: color }}>
                   {dietLabel} <Icon name="close" size={14} stroke={2.4} />
                 </button>
               )}
               {tabs.map((t) => (
-                <button key={t.id} data-tab={t.id} onClick={() => goTo(t.id)} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full py-2 pl-3 pr-3.5 fs-14 font-semibold transition-colors duration-200 ${activeCat === t.id ? "bg-ink text-white" : "bg-[#efefeb] text-black/70 hover:bg-[#e6e6e1]"}`}>
+                <button key={t.id} data-tab={t.id} onClick={() => goTo(t.id)} aria-current={activeCat === t.id || undefined} className={`aba inline-flex shrink-0 items-center gap-1.5 rounded-full py-2 pl-3 pr-3.5 fs-14 font-semibold transition-colors duration-200 lg:min-h-11 lg:gap-3 lg:rounded-xl lg:px-3.5 lg:text-left lg:fs-15 ${activeCat === t.id ? "bg-ink text-white" : "bg-[#efefeb] text-black/70 hover:bg-[#e6e6e1]"}`}>
                   <Icon name={t.icon as IconName} size={16} stroke={1.9} />
                   {t.name}
                 </button>
@@ -576,6 +650,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
         )}
       </nav>
 
+      <div className="min-w-0">
       {items.length === 0 && <p className="px-5 py-16 text-center text-black/55">{t("empty")}</p>}
 
       {dietOpts.length > 0 && !results && (
@@ -615,9 +690,9 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
           <p className="mb-1 fs-13.5 text-black/55">
             {results.length === 0 ? t("noResults", { q: query.trim() }) : t("results", { n: results.length })}
           </p>
-          <div className="divide-y divide-line">
+          <div className={LISTA[vista]}>
             {results.map((i) => (
-              <Row key={i.id} icon={catIcon.get(i.category_id ?? "")} item={i} lang={lang} t={t} sub={byId.get(i.substitute_id ?? "")} color={color} qty={qtyOf(i.id)} paused={paused} onOpen={() => setDetail(i)} onOpenSub={(x) => setDetail(x)} onAdd={(el) => addToCart(i.id, 1, "", false, false, el)} />
+              <Row key={i.id} vista={vista} icon={catIcon.get(i.category_id ?? "")} item={i} lang={lang} t={t} sub={byId.get(i.substitute_id ?? "")} color={color} qty={qtyOf(i.id)} paused={paused} onOpen={() => setDetail(i)} onOpenSub={(x) => setDetail(x)} onAdd={(el) => addToCart(i.id, 1, "", false, false, el)} />
             ))}
           </div>
         </section>
@@ -723,10 +798,10 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
 
           {groups.map((g) => (
             <section key={g.id} id={`cat-${g.id}`} data-cat={g.id} className="scroll-mt-20 px-5 pt-9">
-              <SectionTitle icon={CAT_ICON[g.icon] ?? "bowl"} title={g.name} sub={t("nItems", { n: g.items.length })} color={color} />
-              <div className="mt-1 divide-y divide-line">
+              <SectionTitle icon={CAT_ICON[g.icon] ?? "bowl"} title={g.name} sub={(g.items.length === 1 ? t("oneItem") : t("nItems", { n: g.items.length }))} color={color} />
+              <div className={LISTA[vista]}>
                 {g.items.map((i) => (
-                  <Row key={i.id} icon={g.icon} item={i} lang={lang} t={t} sub={byId.get(i.substitute_id ?? "")} color={color} qty={qtyOf(i.id)} paused={paused} onOpen={() => setDetail(i)} onOpenSub={(x) => setDetail(x)} onAdd={(el) => addToCart(i.id, 1, "", false, false, el)} />
+                  <Row key={i.id} vista={vista} icon={g.icon} item={i} lang={lang} t={t} sub={byId.get(i.substitute_id ?? "")} color={color} qty={qtyOf(i.id)} paused={paused} onOpen={() => setDetail(i)} onOpenSub={(x) => setDetail(x)} onAdd={(el) => addToCart(i.id, 1, "", false, false, el)} />
                 ))}
               </div>
             </section>
@@ -734,21 +809,42 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
         </>
       )}
 
+      </div>
+      {!paused && !totem && (
+        <aside aria-label={t("seeOrder")} className="painel-vidro sticky top-4 mt-6 hidden max-h-[calc(100dvh-2rem)] flex-col self-start rounded-[26px] bg-white p-4 ring-1 ring-black/[0.08] xl:flex">
+          <h2 className="fs-19 font-extrabold">{t("yourOrder")}</h2>
+          {count === 0 ? <p className="mt-1.5 fs-14.5 leading-snug text-black/60">{t("emptyOrder")}</p> : (
+            <>
+              <ul className="mt-2 min-h-0 flex-1 divide-y divide-line overflow-y-auto pr-px">
+                {cart.map((l, k) => { const it = byId.get(l.itemId), h = byId.get(l.half ?? ""); if (!it?.available || (l.half && !h?.available)) return null; return (
+                  <li key={k} className="flex items-center gap-3 py-3">
+                    <span className="min-w-0 flex-1"><span className="line-clamp-2 block fs-14.5 font-semibold leading-tight">{lineName(it, h, lang)}</span><span className="tnum fs-13.5 text-black/60">{brl(unitOf(it, l.opts, h) * l.qty)}</span></span>
+                    <Stepper qty={l.qty} onChange={(q) => setCart((c) => (q < 1 ? c.filter((_, n) => n !== k) : c.map((x, n) => (n === k ? { ...x, qty: q } : x))))} />
+                  </li>
+                ); })}
+              </ul>
+              <button data-bag onClick={() => setCartOpen(true)} className="mt-3 flex h-[52px] shrink-0 items-center justify-between rounded-2xl px-4 fs-15 font-bold text-white transition active:scale-[0.99]" style={{ background: color }}><span>{t("seeOrder")}</span><span className="tnum">{brl(subtotal)}</span></button>
+            </>
+          )}
+        </aside>
+      )}
+      </div>
+
       <p className="px-5 pb-2 pt-12 text-center fs-12 text-black/60">
         {t("by")} <a href="/" className="font-semibold underline">Visatto</a> · <a href="/privacidade" className="underline-offset-2 hover:underline">{t("privacy")}</a>
       </p>
 
       {/* Barra inferior: chamar, conta e o pedido, sempre no mesmo lugar e sem tampar os pratos */}
       {(canCall || data.waiter || (!paused && count > 0)) && (
-        <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-2xl border-t border-line bg-white/95 px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur">
+        <div className={`fixed inset-x-0 bottom-0 z-20 mx-auto max-w-2xl border-t border-line bg-white/95 px-3 md:rounded-t-[24px] md:border-x lg:bottom-5 lg:w-fit lg:min-w-[300px] lg:rounded-[24px] lg:border-b lg:pb-2 lg:shadow-[0_18px_44px_-18px_rgba(23,32,51,0.5)] ${canCall || data.waiter ? "" : "xl:hidden"} pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur`}>
           <div className="flex items-center gap-1.5">
             {canCall && (
-              <button onClick={() => setCallOpen(true)} aria-label={t("callAria")} className={`flex h-[52px] min-w-[56px] flex-col items-center justify-center gap-0.5 rounded-xl fs-12 font-semibold text-black/75 active:bg-black/[0.05] ${count > 0 && !paused ? "shrink-0" : "flex-1"}`}>
+              <button onClick={() => setCallOpen(true)} aria-label={t("callAria")} className={`flex h-[52px] min-w-[56px] flex-col items-center justify-center gap-0.5 rounded-xl fs-12 font-semibold text-black/75 active:bg-black/[0.05] ${count > 0 && !paused ? "shrink-0 xl:flex-1" : "flex-1"}`}>
                 <Icon name="bell" size={21} /> {t("barCall")}
               </button>
             )}
             {canCall && (
-              <button onClick={() => (table.trim() ? window.location.assign(`/r/${slug}/conta?mesa=${encodeURIComponent(table.trim())}`) : setCallOpen(true))} aria-label={t("askBill")} className={`flex h-[52px] min-w-[56px] flex-col items-center justify-center gap-0.5 rounded-xl fs-12 font-semibold text-black/75 active:bg-black/[0.05] ${count > 0 && !paused ? "shrink-0" : "flex-1"}`}>
+              <button onClick={() => (table.trim() ? window.location.assign(`/r/${slug}/conta?mesa=${encodeURIComponent(table.trim())}`) : setCallOpen(true))} aria-label={t("askBill")} className={`flex h-[52px] min-w-[56px] flex-col items-center justify-center gap-0.5 rounded-xl fs-12 font-semibold text-black/75 active:bg-black/[0.05] ${count > 0 && !paused ? "shrink-0 xl:flex-1" : "flex-1"}`}>
                 <Icon name="receipt" size={21} /> {t("barBill")}
               </button>
             )}
@@ -762,7 +858,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
                 key={count}
                 data-bag
                 onClick={() => setCartOpen(true)}
-                className="animate-bump flex h-[52px] min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl px-3.5 fs-15 font-bold text-white transition active:scale-[0.99]"
+                className="animate-bump flex h-[52px] min-w-0 flex-1 xl:hidden items-center justify-between gap-2 rounded-2xl px-3.5 fs-15 font-bold text-white transition active:scale-[0.99]"
                 style={{ background: color }}
               >
                 <span className="flex min-w-0 items-center gap-2.5 whitespace-nowrap">
@@ -777,6 +873,19 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
         </div>
       )}
 
+      {allCats && (
+        <Sheet label={t("allCats")} onClose={() => setAllCats(false)}>
+          <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-5"><h2 className="font-display fs-24 font-extrabold">{t("allCats")}</h2><CloseButton onClick={() => setAllCats(false)} /></div>
+          <div className="grid grid-cols-2 gap-3 overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:grid-cols-3">
+            {groups.map((g) => (
+              <button key={g.id} type="button" onClick={() => { setAllCats(false); setTimeout(() => goTo(g.id), 60); }} className="group relative overflow-hidden rounded-[22px] text-left transition active:scale-[0.98]">
+                <Thumb item={g.items.find((i) => i.image && i.photo_mode !== "none") ?? g.items[0]} icon={g.icon} className="aspect-[4/3] w-full" />
+                <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#000000d0] to-transparent p-3 pt-9 text-white"><span className="line-clamp-2 block font-display fs-17 font-bold leading-tight">{g.name}</span><span className="block fs-13 text-white/90">{(g.items.length === 1 ? t("oneItem") : t("nItems", { n: g.items.length }))}</span></span>
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
       {buildOpen && (
         <MontarSheet
           items={items}
@@ -980,10 +1089,69 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
   );
 }
 
-function Row({ item: i, lang, t, sub, color, qty, paused, onOpen, onOpenSub, onAdd, icon }: { item: MenuItem; lang: Lang; t: T; sub?: MenuItem; color: string; qty: number; paused: boolean; onOpen: () => void; onOpenSub: (x: MenuItem) => void; onAdd: (el: Element) => void; icon?: string }) {
+/** como os pratos se arrumam em cada interface */
+const LISTA: Record<Vista, string> = {
+  lista: "lista mt-1 divide-y divide-line md:grid md:grid-cols-2 md:gap-x-10 md:divide-y-0 lg:gap-x-8",
+  revista: "lista mt-3 divide-y divide-line md:grid md:grid-cols-2 md:gap-x-12 md:divide-y-0",
+  grade: "mt-4 grid grid-cols-2 gap-x-3.5 gap-y-7 md:grid-cols-3 2xl:grid-cols-4",
+  foto: "mt-4 grid gap-8 md:grid-cols-2 md:gap-x-5",
+};
+
+function Row({ item: i, lang, t, sub, color, qty, paused, onOpen, onOpenSub, onAdd, icon, vista = "lista" }: { vista?: Vista; item: MenuItem; lang: Lang; t: T; sub?: MenuItem; color: string; qty: number; paused: boolean; onOpen: () => void; onOpenSub: (x: MenuItem) => void; onAdd: (el: Element) => void; icon?: string }) {
   const { name, description } = tr(i, lang);
   const noPhoto = i.photo_mode === "none";
   const tags = [...(i.tags.includes("combo") ? ["combo"] : []), ...i.tags.filter((x) => x !== "combo" && x !== "mais pedido")];
+  const selos = (max: number) => (
+    <>
+      {!i.available && <Pill tone="warn">{i.off_day ? t("onlyDays", { d: nomesDosDias(i.week_days ?? [], lang) }) : t("soldOut")}</Pill>}
+      {i.left != null && <Pill tone="warn">{i.left === 1 ? t("lastOne") : t("fewLeft", { n: i.left })}</Pill>}
+      {i.available && promoActive(i.promo ?? null, i.price_cents) && <PromoPill item={i} t={t} />}
+      {i.available && i.popular && <PopularPill t={t} />}
+      {i.serves > 1 && <Pill>{t("serves", { n: i.serves })}</Pill>}
+      {tags.slice(0, max).map((tag) => <TagPill key={tag} tag={tag} />)}
+    </>
+  );
+  const mais = (cls: string) => i.available && !paused ? (
+    <button key={qty} onClick={(e) => onAdd(e.currentTarget)} aria-label={qty ? `${qty} · ${t("addAria", { name })}` : t("addAria", { name })} className={`grid h-11 min-w-11 place-items-center rounded-full px-2 text-white shadow-md transition-transform active:scale-90 ${qty ? "animate-bump" : ""} ${cls}`} style={{ background: qty ? "#172033" : color }}>
+      {qty ? <span className="tnum fs-15 font-bold">{qty}</span> : <Icon name="plus" size={20} stroke={2.4} />}
+    </button>
+  ) : null;
+  const troca = !i.available && sub?.available && (
+    <button onClick={() => onOpenSub(sub)} className="mt-2 inline-flex items-center gap-1 rounded-full bg-black/[0.05] px-3 py-1.5 text-left fs-13 font-semibold">{t("tryInstead", { name: tr(sub, lang).name })} <Icon name="right" size={14} /></button>
+  );
+  if (vista === "grade" || vista === "foto") {
+    const foto = vista === "foto", forma = foto ? "aspect-[4/3]" : "aspect-square", sem = foto && noPhoto;
+    return (
+      <div className="relative min-w-0">
+        <button onClick={onOpen} className={`group block w-full text-left ${i.available ? "" : "opacity-55"} ${sem ? "pr-14" : ""}`}>
+          {!sem && <span className={`relative block overflow-hidden ${foto ? "rounded-[26px]" : "rounded-[20px]"}`}><Thumb item={i} icon={icon} className={`${forma} w-full transition-transform duration-500 group-hover:scale-[1.03]`} />{i.model && <Chip3D label={t("in3d")} className="absolute left-2.5 top-2.5" />}</span>}
+          <span className={`block ${sem ? "" : "mt-3"} ${foto ? "sm:flex sm:items-baseline sm:justify-between sm:gap-4" : ""}`}><span className={`line-clamp-3 block font-display font-bold leading-tight ${foto ? "fs-21" : "fs-16"}`}>{name}</span>{foto && <span className="mt-1 block shrink-0 sm:mt-0"><PriceTag item={i} color={color} t={t} /></span>}</span>
+          {(i.caption || description) && <span className={`mt-1 block leading-snug text-black/60 ${foto ? "line-clamp-2 fs-15" : "line-clamp-2 fs-13.5"}`}>{foto ? description || i.caption : i.caption || description}</span>}
+          <span className="mt-2 flex flex-wrap items-center gap-1.5">{!foto && <PriceTag item={i} color={color} t={t} />}{selos(foto ? 3 : 1)}</span>
+        </button>
+        {/* o botão fica no canto da foto, sem estar dentro do outro botão */}
+        <span className={`pointer-events-none absolute inset-x-0 top-0 ${sem ? "h-11" : forma} [&>button]:pointer-events-auto`}>{mais(`absolute ${sem ? "right-0 top-0" : foto ? "bottom-3 right-3 ring-2 ring-white" : "bottom-2 right-2 ring-2 ring-white"}`)}</span>
+        {troca}
+      </div>
+    );
+  }
+  if (vista === "revista")
+    return (
+      <div className="relative py-5">
+        <div className={`flex items-center gap-4 ${i.available ? "" : "opacity-55"}`}>
+          <button onClick={onOpen} className="flex min-w-0 flex-1 items-start gap-4 text-left">
+            {!noPhoto && <span className="relative shrink-0"><Thumb item={i} icon={icon} art={0.8} className="h-[78px] w-[78px] rounded-full" />{i.model && <Chip3D label={t("in3d")} className="absolute -bottom-1 left-1/2 -translate-x-1/2" />}</span>}
+            <span className="min-w-0 flex-1">
+              <span className="block font-display fs-19 font-bold leading-tight">{name}</span>
+              {(description || i.caption) && <span className="mt-1 line-clamp-2 block fs-14 leading-snug text-black/60">{description || i.caption}</span>}
+              <span className="mt-1.5 flex flex-wrap items-center gap-1.5"><PriceTag item={i} color={color} t={t} />{selos(1)}</span>
+            </span>
+          </button>
+          {mais("shrink-0")}
+        </div>
+        {troca}
+      </div>
+    );
   return (
     <div className="relative py-4">
       <div className={`relative flex gap-3.5 ${i.available ? "" : "opacity-55"}`}>
@@ -1910,7 +2078,7 @@ function PromoPill({ item, t }: { item: MenuItem; t: T }) {
 /** Título de seção com o símbolo da categoria (bebidas, combos, ofertas...). */
 function SectionTitle({ icon, title, sub, color, className = "" }: { icon: string; title: string; sub?: string; color: string; className?: string }) {
   return (
-    <div className={`flex items-center gap-3 ${className}`}>
+    <div className={`titulo flex items-center gap-3 ${className}`}>
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl" style={{ background: `color-mix(in srgb, ${color} 12%, var(--surface, white))`, color: `color-mix(in srgb, ${color} 85%, var(--ink-mix, #172033))` }} aria-hidden>
         <Icon name={icon as IconName} size={21} stroke={1.8} />
       </span>

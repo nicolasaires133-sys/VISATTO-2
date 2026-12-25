@@ -14,10 +14,10 @@ export default function Cadastro() {
   const [busy, setBusy] = useState(false);
 
   // veio da prévia: o cadastro já traz o nome, a cor e o jeito do exemplo
-  const [previa, setPrevia] = useState<{ cor: string; exemplo: string } | null>(null);
+  const [previa, setPrevia] = useState<{ cor: string; exemplo: string; ui: string } | null>(null);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search), casa = lerCasa(q.get("casa"));
-    if (casa) { setF((x) => ({ ...x, name: x.name || casa })); setPrevia({ cor: lerCor(q.get("cor")), exemplo: q.get("exemplo") ?? "" }); }
+    if (casa) { setF((x) => ({ ...x, name: x.name || casa })); setPrevia({ cor: lerCor(q.get("cor")), exemplo: q.get("exemplo") ?? "", ui: q.get("ui") ?? "marca" }); }
   }, []);
 
   async function submit(e: React.FormEvent) {

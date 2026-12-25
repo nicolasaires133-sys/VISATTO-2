@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import { lerInterface } from "@/lib/interfaces";
 import { getDB, newId } from "@/lib/db";
 import { createSession, passwordProblem } from "@/lib/auth";
 import { ok, fail, slugify } from "@/lib/http";
@@ -36,14 +37,14 @@ export async function POST(req: Request) {
   const id = newId();
   const hash = await bcrypt.hash(password, 10);
   await db.query(
-    `INSERT INTO restaurants (id, slug, name, email, password_hash, whatsapp, trial_ends_at, terms_accepted_at)
-     VALUES ($1,$2,$3,$4,$5,$6, NOW() + INTERVAL '7 days', NOW())`,
+    `INSERT INTO restaurants (id, slug, name, email, password_hash, whatsapp, menu_ui, trial_ends_at, terms_accepted_at)
+     VALUES ($1,$2,$3,$4,$5,$6, 'marca', NOW() + INTERVAL '7 days', NOW())`,
     [id, slug, name, email, hash, whatsapp]
   );
   // veio da prévia da página inicial: começa com a mesma cor e o mesmo visual
   const cor = lerCor(body.previa?.cor), casa = CASAS.find((c) => c.slug === body.previa?.exemplo);
   if (cor || casa)
-    await db.query(`UPDATE restaurants SET primary_color=COALESCE(NULLIF($2,''), primary_color), menu_theme=$3, menu_style=$4, surface=$5 WHERE id=$1`, [id, cor, casa?.tema ?? "claro", casa?.estilo ?? "moderno", casa?.mesa ?? "madeira"]);
+    await db.query(`UPDATE restaurants SET primary_color=COALESCE(NULLIF($2,''), primary_color), menu_theme=$3, menu_style=$4, surface=$5, menu_ui=$6 WHERE id=$1`, [id, cor, casa?.tema ?? "claro", casa?.estilo ?? "moderno", casa?.mesa ?? "madeira", lerInterface(body.previa?.ui ?? "marca")]);
   await createSession(id);
   return ok({ id, slug });
 }

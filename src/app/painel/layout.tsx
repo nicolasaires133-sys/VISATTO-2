@@ -9,6 +9,8 @@ import { api } from "@/lib/client";
 import Logo from "@/components/Logo";
 import Icon from "@/components/Icon";
 import InstallApp from "./InstallApp";
+import { ModoBotao, TemaBolinhas } from "./Tema";
+import { limparTema, useTemaPainel } from "@/lib/temaPainel";
 import { Tour } from "./ajuda-ui";
 import { Confirm, Dialog } from "./ui";
 import { ROLES, SCREENS } from "./funcoes";
@@ -16,20 +18,21 @@ import type { PainelState } from "./ctx";
 
 const NAV = [
   { href: "/painel", label: "Pedidos", short: "Pedidos", icon: "receipt", group: "Dia a dia" },
-  { href: "/painel/cardapio", label: "Cardápio", short: "Cardápio", icon: "list", group: "Dia a dia" },
   { href: "/painel/reservas", label: "Reservas e fila", short: "Reservas", icon: "clock", group: "Dia a dia", mobileHidden: true },
   { href: "/painel/estoque", label: "Pratos de hoje", short: "Pratos", icon: "bowl", group: "Dia a dia", mobileHidden: true },
-  { href: "/painel/qrcodes", label: "QR codes e links", short: "QR codes", icon: "qr", group: "Dia a dia" },
-  { href: "/painel/cupons", label: "Cupons", short: "Cupons", icon: "tag", group: "Dia a dia", mobileHidden: true },
-  { href: "/painel/divulgar", label: "Divulgar", short: "Divulgar", icon: "image", group: "Dia a dia", mobileHidden: true },
-  { href: "/painel/imprimir", label: "Cardápio em papel", short: "Papel", icon: "printer", group: "Dia a dia", mobileHidden: true },
-  { href: "/painel/importar", label: "Importar cardápio", short: "Importar", icon: "upload", group: "Dia a dia", mobileHidden: true },
-  { href: "/painel/insights", label: "Resultados", short: "Resultados", icon: "chart", group: "Acompanhar" },
-  { href: "/painel/pessoas", label: "Equipe", short: "Equipe", icon: "user", group: "Acompanhar", mobileHidden: true },
-  { href: "/painel/assinatura", label: "Assinatura", short: "Assinatura", icon: "wallet", group: "Acompanhar", mobileHidden: true },
-  { href: "/painel/config", label: "Configurações", short: "Ajustes", icon: "settings", group: "Acompanhar", mobileHidden: true },
-  { href: "/painel/ajuda", label: "Ajuda e tutoriais", short: "Ajuda", icon: "help", group: "Acompanhar", mobileHidden: true },
-  { href: "/painel/equipe", label: "Administração", short: "Administração", icon: "shield", group: "Acompanhar", mobileHidden: true, team: true },
+  { href: "/painel/cardapio", label: "Cardápio", short: "Cardápio", icon: "list", group: "Seu cardápio" },
+  { href: "/painel/aparencia", label: "Aparência", short: "Aparência", icon: "palette", group: "Seu cardápio", mobileHidden: true },
+  { href: "/painel/qrcodes", label: "QR codes e links", short: "QR codes", icon: "qr", group: "Seu cardápio" },
+  { href: "/painel/imprimir", label: "Cardápio em papel", short: "Papel", icon: "printer", group: "Seu cardápio", mobileHidden: true },
+  { href: "/painel/importar", label: "Importar cardápio", short: "Importar", icon: "upload", group: "Seu cardápio", mobileHidden: true },
+  { href: "/painel/insights", label: "Resultados", short: "Resultados", icon: "chart", group: "Vender mais" },
+  { href: "/painel/cupons", label: "Cupons", short: "Cupons", icon: "tag", group: "Vender mais", mobileHidden: true },
+  { href: "/painel/divulgar", label: "Divulgar", short: "Divulgar", icon: "image", group: "Vender mais", mobileHidden: true },
+  { href: "/painel/pessoas", label: "Equipe", short: "Equipe", icon: "user", group: "Conta", mobileHidden: true },
+  { href: "/painel/assinatura", label: "Assinatura", short: "Assinatura", icon: "wallet", group: "Conta", mobileHidden: true },
+  { href: "/painel/config", label: "Configurações", short: "Ajustes", icon: "settings", group: "Conta", mobileHidden: true },
+  { href: "/painel/ajuda", label: "Ajuda e tutoriais", short: "Ajuda", icon: "help", group: "Conta", mobileHidden: true },
+  { href: "/painel/equipe", label: "Administração", short: "Administração", icon: "shield", group: "Conta", mobileHidden: true, team: true },
 ];
 
 let audio: AudioContext | null = null;
@@ -65,6 +68,9 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
   const soundRef = useRef(false);
   const known = useRef<{ orders: Set<string>; calls: Set<string> } | null>(null);
 
+  // o tema escolhido vale no painel inteiro e sai quando a pessoa sai dele
+  useTemaPainel(state?.restaurant);
+  useEffect(() => limparTema, []);
   const [loadErr, setLoadErr] = useState("");
   const [more, setMore] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -197,19 +203,22 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
       <a href="#conteudo" className="no-print sr-only z-[90] rounded-xl bg-ink px-4 py-3 font-semibold text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Pular para o conteúdo</a>
       <div className="min-h-dvh md:flex">
         {/* Computador: menu lateral claro, agrupado pelo que a pessoa faz */}
-        <aside className="no-print sticky top-0 hidden h-dvh w-[264px] shrink-0 flex-col overflow-y-auto border-r border-line bg-white px-3.5 py-4 md:flex">
-          <Link href="/painel" className="px-2.5 pt-1 text-ink">
-            <Logo size={28} />
-          </Link>
-          <div className="mt-5 rounded-xl px-2.5 py-2">
-            <p className="truncate text-[15px] font-bold">{r.name}</p>
+        <aside className="no-print sticky top-0 hidden h-dvh w-[264px] shrink-0 lado flex-col overflow-y-auto border-r border-line bg-white px-3.5 py-4 md:flex">
+          <div className="rounded-xl px-2.5 py-1">
+            <div className="mb-3 flex items-start justify-between gap-2">
+              <Link href="/painel" aria-label={`${r.name}, início do painel`}>
+                {r.logo_url ? <img src={r.logo_url} alt="" className="h-14 w-14 rounded-2xl bg-white object-cover shadow-sm ring-1 ring-black/10" /> : <span aria-hidden className="grid h-14 w-14 place-items-center rounded-2xl bg-brand text-[24px] font-extrabold text-white">{r.name.trim().charAt(0).toUpperCase()}</span>}
+              </Link>
+              <ModoBotao className="text-slate hover:bg-ink/[0.06]" />
+            </div>
+            <p className="line-clamp-2 text-[17px] font-extrabold leading-tight">{r.name}</p>
             {crewRole && <p className="text-[13px] text-slate">{state.member?.name}, {ROLES[crewRole].name.toLowerCase()}</p>}
             <a href={`/r/${r.slug}`} target="_blank" data-tour="ver-cardapio" className="mt-0.5 inline-flex items-center gap-1 text-[13px] font-semibold text-slate transition-colors hover:text-brand">
               Ver meu cardápio <Icon name="external" size={13} />
             </a>
           </div>
           <nav className="mt-3" aria-label="Painel">
-            {["Dia a dia", "Acompanhar"].filter((g) => nav.some((n) => n.group === g)).map((g) => (
+            {["Dia a dia", "Seu cardápio", "Vender mais", "Conta"].filter((g) => nav.some((n) => n.group === g)).map((g) => (
               <div key={g} className="mt-3 first:mt-0">
                 <p className="px-2.5 pb-1.5 text-[12.5px] font-semibold text-slate">{g}</p>
                 <div className="space-y-0.5">
@@ -219,7 +228,7 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
                       href={n.href}
                       data-tour={`nav-${n.href}`}
                       aria-current={isActive(n.href) ? "page" : undefined}
-                      className={`group relative flex items-center gap-3 rounded-lg px-2.5 py-2 text-[14.5px] font-semibold transition-colors duration-150 ${isActive(n.href) ? "bg-ink/[0.06] text-ink" : "text-slate hover:bg-ink/[0.04] hover:text-ink"}`}
+                      className={`group nav-item relative flex items-center gap-3 rounded-lg px-2.5 py-2 text-[14.5px] font-semibold transition-colors duration-150 ${isActive(n.href) ? "bg-ink/[0.06] text-ink" : "text-slate hover:bg-ink/[0.04] hover:text-ink"}`}
                     >
                       <span aria-hidden className={`absolute -left-3.5 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-brand transition-all duration-300 ${isActive(n.href) ? "opacity-100" : "scale-y-0 opacity-0"}`} />
                       <Icon name={n.icon} size={18} className={isActive(n.href) ? "text-brand" : "text-slate group-hover:text-ink"} />
@@ -245,17 +254,19 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
             {support && (
               <a href={support} target="_blank" rel="noopener" className="flex items-center gap-3 rounded-lg px-2.5 py-2 text-[14px] font-semibold text-slate transition-colors hover:bg-ink/[0.04] hover:text-ink"><Icon name="chat" size={18} /> Falar com o suporte</a>
             )}
+            <div className="px-2.5 pb-1 pt-2"><p className="mb-2 text-[12.5px] font-semibold text-slate">Tema</p><TemaBolinhas /></div>
             <button onClick={() => logout()} className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-[14px] font-semibold text-slate transition-colors hover:bg-ink/[0.04] hover:text-ink">
               <Icon name="logout" size={18} />
               Sair
             </button>
+            <p className="flex items-center gap-1.5 px-2.5 pt-2 text-[12px] text-slate">feito com <Logo size={16} /></p>
           </div>
         </aside>
 
         <div className="min-w-0 flex-1">
           {/* Celular: topo com o nome do restaurante */}
           <header className="no-print sticky top-0 z-20 flex items-center gap-2.5 border-b border-line bg-white/90 px-4 py-2.5 backdrop-blur-lg md:hidden">
-            <Logo size={26} className="[&>span:last-child]:hidden" />
+            {r.logo_url ? <img src={r.logo_url} alt="" className="h-9 w-9 shrink-0 rounded-xl bg-white object-cover ring-1 ring-black/10" /> : <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand text-[16px] font-extrabold text-white">{r.name.trim().charAt(0).toUpperCase()}</span>}
             <p className="min-w-0 flex-1 truncate text-[16px] font-bold">{r.name}</p>
             {!crewRole && <Link href="/painel/ajuda" aria-label="Ajuda e tutoriais" data-tour="nav-/painel/ajuda" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-slate ring-1 ring-black/10">
               <Icon name="help" size={18} />
@@ -325,6 +336,7 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
                 </li>
               ))}
             </ul>
+            <div className="mt-4 flex items-start justify-between gap-3 rounded-2xl bg-cream p-3.5"><div><p className="mb-2.5 text-[14px] font-bold">Tema do painel</p><TemaBolinhas /></div><ModoBotao className="ring-1 ring-black/10" /></div>
             {support && <a href={support} target="_blank" rel="noopener" className="btn-ghost mt-3 h-12 w-full"><Icon name="chat" size={18} /> Falar com o suporte</a>}
             <button onClick={() => logout()} className="btn-ghost mt-2 h-12 w-full"><Icon name="logout" size={18} /> Sair</button>
           </nav>

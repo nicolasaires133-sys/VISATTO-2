@@ -4,9 +4,8 @@ import { ComoUsar } from "../ajuda-ui";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { DAY_NAMES, DEFAULT_HOURS, openState, readHours, type Hours } from "@/lib/hours";
-import { api, dataUrlToBlob, resizeImage, uploadFile } from "@/lib/client";
+import { api } from "@/lib/client";
 import { lerReserva } from "@/lib/reservas";
-import { mesaImg, SUPERFICIES } from "@/lib/superficie";
 import { pixPayload, cityFrom, normalizePixKey } from "@/lib/pix";
 import Icon from "@/components/Icon";
 import PasswordField from "@/components/PasswordField";
@@ -37,8 +36,6 @@ export default function Config() {
     l_goal: String(r.loyalty?.goal ?? 10),
     l_min: ((r.loyalty?.min_cents ?? 0) / 100).toFixed(2).replace(".", ","),
     l_reward: r.loyalty?.reward ?? "",
-    logo_url: r.logo_url || "",
-    cover_url: r.cover_url || "",
     pickup_enabled: Boolean(r.pickup_enabled),
     pickup_eta: r.pickup_eta || "",
     delivery_eta: r.delivery_eta || "",
@@ -49,9 +46,6 @@ export default function Config() {
     pix_key_type: guessPixType(r.pix_key || ""),
     pix_name: r.pix_name || "",
     pix_city: r.pix_city || "",
-    menu_theme: (r.menu_theme as string) || "claro",
-    menu_style: (r.menu_style as string) || "moderno",
-    surface: (r.surface as string) || "madeira",
     booking: lerReserva(r.booking) as { on: boolean; max: number; antes: number; aviso: string; fila: boolean },
     match_on: r.match_on !== false,
     wifi_name: r.wifi_name || "",
@@ -79,6 +73,8 @@ export default function Config() {
         method: "PUT",
         body: {
           ...f,
+          // a aparência é salva na tela dela
+          menu_ui: undefined, brand2: undefined, primary_color: undefined, menu_theme: undefined, menu_style: undefined, surface: undefined, logo_url: undefined, cover_url: undefined,
           delivery_fee_cents: f.delivery_fee,
           min_order_cents: f.min_order,
           service_pct: f.service_pct,
@@ -104,7 +100,7 @@ export default function Config() {
   return (
     <>
     <form onSubmit={save} className="max-w-2xl space-y-5 pb-24">
-      <PageHead title="Configurações" sub="Pagamento, fidelidade, entrega e a cara do seu cardápio."><ComoUsar tela="config" /></PageHead>
+      <PageHead title="Configurações" sub="Pagamento, fidelidade, entrega e reservas."><ComoUsar tela="config" /></PageHead>
 
       <section className="card space-y-4 p-5">
         <h2 className="text-[18px] font-extrabold">Restaurante</h2>
@@ -122,68 +118,20 @@ export default function Config() {
             <input id="c-zap" className="input" inputMode="tel" value={f.whatsapp} onChange={(e) => set({ whatsapp: e.target.value })} placeholder="11999990000" />
             <p className="mt-1.5 text-[13px] text-black/60">O cliente usa para falar com você sobre o pedido.</p>
           </div>
-          <div>
-            <label className="label" htmlFor="c-cor">Cor da marca</label>
-            <div className="flex gap-2">
-              <input type="color" aria-label="Escolher cor" className="h-[46px] w-14 shrink-0 cursor-pointer rounded-xl border border-black/15 bg-white p-1" value={f.primary_color} onChange={(e) => set({ primary_color: e.target.value })} />
-              <input id="c-cor" className="input" value={f.primary_color} onChange={(e) => set({ primary_color: e.target.value })} />
-            </div>
-            <p className="mt-1.5 text-[13px] text-black/60">Usada nos preços e nos botões do seu cardápio.</p>
-          </div>
         </div>
       </section>
 
-      <section className="card space-y-3 p-5" aria-label="Aparência do cardápio">
-        <div>
-          <h2 className="text-[18px] font-extrabold">Aparência do cardápio</h2>
-          <p className="mt-1 text-[14px] text-black/60">Como o cliente vê o seu cardápio no celular.</p>
-        </div>
-        <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Tema do cardápio">
-          {([["claro", "Claro", "Fundo branco"], ["escuro", "Escuro", "Fundo escuro, ótimo à noite e em bares"], ["auto", "Automático", "Segue o modo do celular do cliente"]] as const).map(([k, t, d]) => (
-            <button key={k} type="button" role="radio" aria-checked={f.menu_theme === k} onClick={() => set({ menu_theme: k })} className={`flex items-center overflow-hidden rounded-2xl text-left ring-1 sm:flex-col sm:items-stretch ${f.menu_theme === k ? "ring-2 ring-ink" : "ring-black/10"}`}>
-              <span className={`block h-16 w-28 shrink-0 overflow-hidden sm:w-full ${k === "claro" ? "bg-[#f4f3ef]" : k === "escuro" ? "bg-[#121418]" : "bg-gradient-to-r from-[#f4f3ef] from-50% to-[#121418] to-50%"}`} aria-hidden>
-                <span className={`mx-3 mt-3 block h-2.5 w-2/3 rounded-full ${k === "escuro" ? "bg-white/70" : "bg-[#172033]/70"}`} />
-                <span className="mx-3 mt-1.5 block h-2 w-1/3 rounded-full" style={{ background: f.primary_color }} />
-              </span>
-              <span className="block px-3 pb-2.5 pt-2">
-                <span className="block text-[14.5px] font-bold">{t}</span>
-                <span className="block text-[12.5px] leading-snug text-black/60">{d}</span>
-              </span>
-            </button>
-          ))}
-        </div>
-        <fieldset>
-          <legend className="label mt-2">Letra dos títulos</legend>
-          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Letra dos títulos">
-            {([["moderno", "Moderno", "Direto e limpo"], ["elegante", "Elegante", "Cafés e casas finas"], ["divertido", "Divertido", "Lanches e doces"]] as const).map(([k, t, d]) => (
-              <button key={k} type="button" role="radio" aria-checked={f.menu_style === k} onClick={() => set({ menu_style: k })} className={`min-w-0 rounded-2xl p-3 text-left ring-1 ${f.menu_style === k ? "ring-2 ring-ink" : "ring-black/10"}`}>
-                <span data-estilo={k} className="block"><span className="block truncate font-display text-[19px] font-bold">{t}</span></span>
-                <span className="mt-0.5 block text-[12.5px] leading-snug text-black/60">{d}</span>
-              </button>
-            ))}
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend className="label mt-2">Mesa embaixo do prato em 3D</legend>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5" role="radiogroup" aria-label="Mesa embaixo do prato em 3D">
-            {SUPERFICIES.map((s) => (
-              <button key={s.id} type="button" role="radio" aria-checked={f.surface === s.id} onClick={() => set({ surface: s.id })} className={`overflow-hidden rounded-2xl text-left ring-1 ${f.surface === s.id ? "ring-2 ring-ink" : "ring-black/10"}`}>
-                <span className="block h-14 bg-[#efe6d9] bg-cover" style={s.id === "lisa" ? undefined : { backgroundImage: `url(${mesaImg(s.id)})` }} />
-                <span className="block px-2.5 py-2 text-[13px] font-semibold leading-tight">{s.nome}</span>
-              </button>
-            ))}
-          </div>
-          <p className="mt-1.5 text-[13px] text-black/60">Aparece quando o cliente gira o prato na tela. Na câmera, a mesa é a dele.</p>
-        </fieldset>
-        <SwitchRow on={f.match_on} onChange={(v) => set({ match_on: v })} title="Selo “veio igual ao 3D”" text="Quem recebeu o prato responde se veio igual. A nota aparece no cardápio a partir de 10 respostas, seja qual for." />
-      </section>
-
-      <StorePhotos logo={f.logo_url} cover={f.cover_url} name={f.name} color={f.primary_color} onChange={(patch) => set(patch)} />
+      <Link href="/painel/aparencia" className="card flex items-center gap-3.5 p-5 transition-colors hover:bg-black/[0.02]">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-cream text-brand"><Icon name="palette" size={22} /></span>
+        <span className="min-w-0 flex-1"><b className="block text-[16px]">Logo, cores e interface</b><span className="block text-[14px] text-black/60">Agora ficam em Aparência, com prévia do cardápio.</span></span>
+        <Icon name="right" size={18} />
+      </Link>
 
       <section className="card space-y-4 p-5">
         <h2 className="text-[18px] font-extrabold">Pedidos</h2>
         <SwitchRow on={f.accepting_orders} onChange={(v) => set({ accepting_orders: v })} title="Receber pedidos pelo celular" text="Desligado, o cliente só vê o cardápio e os pratos em 3D (bom para dias de casa cheia)." />
         <hr className="border-line" />
+        <SwitchRow on={f.match_on} onChange={(v) => set({ match_on: v })} title="Selo “veio igual ao 3D”" text="Quem recebeu o prato responde se veio igual. A nota aparece no cardápio a partir de 10 respostas, seja qual for." />
         <SwitchRow on={f.dine_in_enabled} onChange={(v) => set({ dine_in_enabled: v })} title="Pedidos na mesa" text="O cliente lê o QR da mesa, pede e pode chamar o atendente ou a conta." />
         <Link href="/painel/cupons" className="flex min-h-11 items-center gap-2.5 rounded-xl bg-cream px-3.5 text-[14.5px] font-semibold"><Icon name="tag" size={17} /> <span className="flex-1">Cupons de desconto</span> <Icon name="right" size={16} /></Link>
         <SwitchRow on={f.delivery_enabled} onChange={(v) => set({ delivery_enabled: v })} title="Entrega (delivery)" text="Pelo link do cardápio: o cliente coloca o endereço (com busca pelo CEP) e escolhe como vai pagar." />
@@ -391,7 +339,7 @@ export default function Config() {
       
 
       {/* barra de salvar: fica sempre à vista */}
-      <div className="no-print fixed inset-x-0 bottom-[calc(58px+env(safe-area-inset-bottom))] z-20 border-t border-line bg-white/95 px-4 py-3 backdrop-blur md:bottom-0 md:left-[260px]">
+      <div className="no-print fixed inset-x-0 bottom-[calc(58px+env(safe-area-inset-bottom))] z-20 border-t border-line bg-white/95 px-4 py-3 backdrop-blur md:bottom-0 md:left-[264px]">
         <div className="mx-auto flex max-w-6xl items-center gap-3 md:px-4">
           <button className="btn-primary h-12 shrink-0 whitespace-nowrap px-6 text-[15px]" disabled={busy || !dirty}>{busy ? "Salvando..." : "Salvar alterações"}</button>
           {msg ? (
@@ -707,52 +655,3 @@ function ZonesEditor({ zones, onChange }: { zones: { name: string; fee: string }
   );
 }
 
-/** Logo e foto de capa da loja (aparecem no topo do cardápio). */
-function StorePhotos({ logo, cover, name, color, onChange }: { logo: string; cover: string; name: string; color: string; onChange: (p: Record<string, string>) => void }) {
-  const [busy, setBusy] = useState<"" | "logo" | "cover">("");
-  const [err, setErr] = useState("");
-  async function pick(kind: "logo" | "cover", file?: File) {
-    if (!file) return;
-    setErr("");
-    setBusy(kind);
-    try {
-      const img = await resizeImage(file, kind === "logo" ? 512 : 1600, 0.82);
-      onChange({ [`${kind}_url`]: img });
-      const url = await uploadFile(dataUrlToBlob(img), kind === "logo" ? "logo.jpg" : "capa.jpg");
-      onChange({ [`${kind}_url`]: url });
-    } catch (e: any) {
-      setErr(e.message || "Não deu para enviar a foto.");
-      onChange({ [`${kind}_url`]: kind === "logo" ? logo : cover });
-    }
-    setBusy("");
-  }
-  return (
-    <section className="card space-y-4 p-5" aria-label="Fotos da loja">
-      <div>
-        <h2 className="text-[18px] font-extrabold">Fotos da loja</h2>
-        <p className="mt-1 text-[14px] text-black/60">A capa e a logo aparecem no topo do seu cardápio, do jeito que o cliente vê abaixo.</p>
-      </div>
-      <div className="relative overflow-hidden rounded-2xl bg-ink text-white">
-        {cover ? <img src={cover} alt="Foto de capa" className="h-40 w-full object-cover" /> : <div className="h-40 w-full" style={{ background: `radial-gradient(70% 90% at 100% 0%, ${color}66, transparent 70%)` }} />}
-        <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 bg-gradient-to-t from-black/70 to-transparent p-4">
-          {logo ? <img src={logo} alt="Logo" className="h-14 w-14 rounded-xl bg-white object-cover ring-2 ring-white/80" /> : <span className="grid h-14 w-14 place-items-center rounded-xl bg-white/15 text-[22px] font-extrabold">{(name || "?").slice(0, 1)}</span>}
-          <span className="pb-1 text-[20px] font-extrabold leading-tight">{name}</span>
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <label className="btn-ghost h-11 cursor-pointer px-3.5 text-[14px]">
-          <Icon name="image" size={17} /> {busy === "cover" ? "Enviando..." : cover ? "Trocar a capa" : "Colocar foto de capa"}
-          <input type="file" accept="image/*" className="sr-only" onChange={(e) => pick("cover", e.target.files?.[0])} disabled={!!busy} />
-        </label>
-        <label className="btn-ghost h-11 cursor-pointer px-3.5 text-[14px]">
-          <Icon name="image" size={17} /> {busy === "logo" ? "Enviando..." : logo ? "Trocar a logo" : "Colocar a logo"}
-          <input type="file" accept="image/*" className="sr-only" onChange={(e) => pick("logo", e.target.files?.[0])} disabled={!!busy} />
-        </label>
-        {cover && <button type="button" onClick={() => onChange({ cover_url: "" })} className="btn-ghost h-11 px-3.5 text-[14px] text-red-700">Tirar a capa</button>}
-        {logo && <button type="button" onClick={() => onChange({ logo_url: "" })} className="btn-ghost h-11 px-3.5 text-[14px] text-red-700">Tirar a logo</button>}
-      </div>
-      <p className="text-[13px] text-black/55">Capa: uma foto da fachada, do salão ou de um prato bonito, de preferência deitada. Logo: quadrada. Lembre de salvar no fim da página.</p>
-      {err && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-[14px] text-red-800">{err}</p>}
-    </section>
-  );
-}

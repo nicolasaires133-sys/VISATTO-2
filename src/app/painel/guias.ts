@@ -10,7 +10,7 @@ export type Guia = {
   href: string;
   acao: string;
   /** em que tela o guia aparece no botão "Como usar" */
-  tela: "pedidos" | "cardapio" | "qrcodes" | "resultados" | "config";
+  tela: "pedidos" | "cardapio" | "qrcodes" | "resultados" | "config" | "aparencia";
   minutos: number;
 };
 
@@ -23,7 +23,7 @@ export const GUIAS: Guia[] = [
       "Marque o pedido como entregue. A tela do pedido, no celular do cliente, pergunta se o prato chegou igual ao 3D.",
       "Com 10 respostas ou mais, a nota aparece no prato, no cardápio.",
       "Em Resultados, veja a nota de cada prato e quais precisam de atenção na montagem.",
-      "Não quer usar? Desligue em Configurações, em Aparência do cardápio.",
+      "Não quer usar? Desligue em Configurações, em Pedidos.",
     ],
     href: "/painel/insights",
     acao: "Abrir Resultados",
@@ -124,15 +124,16 @@ export const GUIAS: Guia[] = [
   {
     id: "aparencia",
     titulo: "Deixar o cardápio com a cara da casa",
-    resumo: "Cor, letra, fundo e a mesa que aparece embaixo do prato em 3D.",
+    resumo: "A logo dá as cores, e você escolhe a interface.",
     passos: [
-      "Em Configurações, escolha a cor da marca.",
-      "Em Aparência do cardápio, escolha o fundo, a letra dos títulos e a mesa do 3D.",
-      "Salve e toque em Ver meu cardápio para conferir.",
+      "Em Aparência, toque em Colocar a logo. O cardápio pega as cores dela sozinho.",
+      "Escolha uma das seis interfaces. A prévia muda na hora.",
+      "Ajuste o fundo, a letra dos títulos e a mesa do 3D, se quiser.",
+      "Toque em Salvar alterações. Só então o cliente vê.",
     ],
-    href: "/painel/config",
-    acao: "Abrir Configurações",
-    tela: "config",
+    href: "/painel/aparencia",
+    acao: "Abrir Aparência",
+    tela: "aparencia",
     minutos: 1,
   },
   {
@@ -454,5 +455,5 @@ export const TELA_TITULO: Record<Guia["tela"], string> = {
   cardapio: "Cardápio",
   qrcodes: "QR codes e links",
   resultados: "Resultados",
-  config: "Configurações",
+  aparencia: "Aparência", config: "Configurações",
 };

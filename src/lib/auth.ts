@@ -132,7 +132,7 @@ export async function restaurantRow(rid: string) {
     `SELECT id, slug, name, email, whatsapp, address, primary_color, delivery_enabled, dine_in_enabled,
             delivery_fee_cents, min_order_cents, ai_name, ai_tone, ai_instructions, plan, trial_ends_at, paid_until,
             accepting_orders, pix_key, google_review_url, languages, ai_preset, service_pct, loyalty, hours,
-            logo_url, cover_url, pickup_enabled, pickup_eta, delivery_eta, delivery_mode, delivery_zones, free_delivery_cents, pix_name, pix_city, pay_methods, menu_theme, wifi_name, wifi_pass, daily_goal_cents, surface, menu_style, booking, match_on
+            logo_url, cover_url, pickup_enabled, pickup_eta, delivery_eta, delivery_mode, delivery_zones, free_delivery_cents, pix_name, pix_city, pay_methods, menu_theme, wifi_name, wifi_pass, daily_goal_cents, surface, menu_style, booking, match_on, menu_ui, brand2
        FROM restaurants WHERE id = $1`,
     [rid]
   );

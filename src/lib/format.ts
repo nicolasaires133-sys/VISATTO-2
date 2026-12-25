@@ -129,6 +129,9 @@ export type PublicRestaurant = {
   /** letra do cardápio e mesa que aparece embaixo do prato em 3D */
   menu_style?: "moderno" | "elegante" | "divertido";
   surface?: import("./superficie").Superficie;
+  menu_ui?: import("./interfaces").InterfaceId;
+  /** segunda cor da marca, tirada da logo */
+  brand2?: string;
   booking?: import("./reservas").Reserva;
 };
 

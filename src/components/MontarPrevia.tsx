@@ -4,16 +4,17 @@ import QRCode from "qrcode";
 import { useEffect, useRef, useState } from "react";
 import Icon from "./Icon";
 import { EXEMPLOS } from "@/app/home/Exemplos";
+import { INTERFACES } from "@/lib/interfaces";
 import { CORES, lerCasa, linkPrevia } from "@/lib/previa";
 
 export default function MontarPrevia({ dark = false, onChange }: { dark?: boolean; onChange?: (v: { casa: string; url: string }) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
-  const [f, setF] = useState({ casa: "", cor: CORES[0], slug: EXEMPLOS[0].slug });
+  const [f, setF] = useState({ casa: "", cor: CORES[0], slug: EXEMPLOS[0].slug, ui: "marca" });
   const [live, setLive] = useState("");
   const [qr, setQr] = useState("");
   const casa = lerCasa(f.casa), ruim = f.casa.trim().length > 1 && !casa;
-  const link = casa ? linkPrevia(f.slug, { casa, cor: f.cor }) : "";
+  const link = casa ? linkPrevia(f.slug, { casa, cor: f.cor, ui: f.ui }) : "";
   useEffect(() => {
     const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { setNear(true); io.disconnect(); } }, { rootMargin: "100px" });
     io.observe(box.current!);
@@ -37,6 +38,7 @@ export default function MontarPrevia({ dark = false, onChange }: { dark?: boolea
           {ruim && <p role="alert" className={`mt-2 text-[14px] ${dark ? "text-[#ffb199]" : "text-red-700"}`}>Use só o nome, sem site nem link.</p>}
         </div>
         <fieldset><legend className="mb-2 text-[16px] font-bold">Tipo de casa</legend><div className="flex flex-wrap gap-2">{EXEMPLOS.map((e) => <button key={e.slug} type="button" aria-pressed={f.slug === e.slug} onClick={() => setF({ ...f, slug: e.slug })} className={chip(f.slug === e.slug)}>{e.tipo}</button>)}</div></fieldset>
+        <fieldset><legend className="mb-2 text-[16px] font-bold">Interface</legend><div className="flex flex-wrap gap-2">{INTERFACES.map((x) => <button key={x.id} type="button" aria-pressed={f.ui === x.id} onClick={() => setF({ ...f, ui: x.id })} className={chip(f.ui === x.id)}>{x.nome}</button>)}</div></fieldset>
         <fieldset>
           <legend className="mb-2 text-[16px] font-bold">Cor da marca</legend>
           <div className="flex flex-wrap gap-2.5">

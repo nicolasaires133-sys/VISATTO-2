@@ -6,6 +6,7 @@ import type { Category, MenuItem } from "./format";
 import { normalizeOptions, normalizePromo } from "./options";
 import { lerDias, servidoHoje } from "./dias";
 import { lerPinos } from "./pinos";
+import { lerInterface } from "./interfaces";
 import { lerSuperficie } from "./superficie";
 import { lerReserva } from "./reservas";
 
@@ -66,7 +67,7 @@ export async function restaurantBySlug(slug: string) {
             delivery_fee_cents, min_order_cents, ai_name, ai_tone, ai_instructions, accepting_orders, pix_key,
             google_review_url, languages, ai_preset, service_pct, loyalty, hours,
             logo_url, cover_url, pickup_enabled, pickup_eta, delivery_eta, delivery_mode, delivery_zones,
-            free_delivery_cents, pix_name, pix_city, pay_methods, menu_theme, surface, menu_style, booking, match_on, plan, trial_ends_at, paid_until
+            free_delivery_cents, pix_name, pix_city, pay_methods, menu_theme, surface, menu_style, booking, match_on, menu_ui, brand2, plan, trial_ends_at, paid_until
        FROM restaurants WHERE slug = $1`,
     [slug]
   );
@@ -216,6 +217,7 @@ export async function publicMenu(slug: string) {
   pub.delivery_zones = readZones(pub.delivery_zones);
   pub.delivery_mode = readMode(pub.delivery_mode);
   pub.surface = lerSuperficie(pub.surface);
+  pub.menu_ui = lerInterface(pub.menu_ui);
   const bk = lerReserva(pub.booking);
   pub.booking = pub.accepting_orders === false && (await isLocked(r)) ? { ...bk, on: false } : bk;
   pub.pay_methods = offeredPayMethods(pub.pay_methods, pub.pix_key);

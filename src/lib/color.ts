@@ -27,7 +27,7 @@ export function readableOnDark(hex: string) {
   let [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const bg = lum("#121418");
   const ratio = () => (lum(toHex(r, g, b)) + 0.05) / (bg + 0.05);
-  for (let i = 0; i < 40 && ratio() < 4.8; i++) {
+  for (let i = 0; i < 40 && ratio() < 5.8; i++) {
     r = Math.round(r + (255 - r) * 0.1);
     g = Math.round(g + (255 - g) * 0.1);
     b = Math.round(b + (255 - b) * 0.1);

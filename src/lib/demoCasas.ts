@@ -1,9 +1,10 @@
 // Outros cardápios de exemplo (hamburgueria e cafeteria). Mesmos pratos em 3D, com outra cara. As casas não existem.
+import type { InterfaceId } from "./interfaces";
 import type { DemoModel } from "./demoModels";
 import type { Superficie } from "./superficie";
 
 type Prato = { n: string; d: string; p: number; m?: DemoModel; s?: number; tags?: string[]; top?: boolean; cap?: string; al?: string[]; com?: string[]; opt?: unknown[]; promo?: number; hora?: string[]; mais?: boolean };
-export type Casa = { slug: string; nome: string; endereco: string; cor: string; tema: "claro" | "escuro"; estilo: "moderno" | "elegante" | "divertido"; mesa: Superficie; capa: string; premio: string; menu: [string, string, Prato[]][] };
+export type Casa = { slug: string; nome: string; endereco: string; cor: string; tema: "claro" | "escuro"; estilo: "moderno" | "elegante" | "divertido"; ui: InterfaceId; mesa: Superficie; capa: string; premio: string; menu: [string, string, Prato[]][] };
 
 const extras = { id: "ext", name: "Turbine o lanche", min: 0, max: 3, choices: [{ id: "bac", name: "Bacon crocante", price_cents: 600 }, { id: "ovo", name: "Ovo", price_cents: 300 }, { id: "que", name: "Queijo em dobro", price_cents: 500 }, { id: "car", name: "Mais um hambúrguer de 150 g", price_cents: 1200 }] };
 const ponto = { id: "pt", name: "Ponto da carne", min: 1, max: 1, choices: [{ id: "mal", name: "Ao ponto para mal", price_cents: 0 }, { id: "pon", name: "Ao ponto", price_cents: 0 }, { id: "bem", name: "Bem passada", price_cents: 0 }] };
@@ -12,7 +13,7 @@ const BURG = ["gluten", "leite", "gergelim"];
 
 export const CASAS: Casa[] = [
   {
-    slug: "faisca-burger", nome: "Faísca Burger", endereco: "Rua do Exemplo, 45 • Centro", cor: "#e2521b", tema: "escuro", estilo: "divertido", mesa: "ardosia", capa: "/demo/capa-burger.jpg", premio: "um burger da casa",
+    slug: "faisca-burger", nome: "Faísca Burger", endereco: "Rua do Exemplo, 45 • Centro", cor: "#e2521b", tema: "escuro", estilo: "divertido", ui: "vitrine", mesa: "ardosia", capa: "/demo/capa-burger.jpg", premio: "um burger da casa",
     menu: [
       ["Combos", "combo", [
         { n: "Combo Faísca", d: "X-Salada, batata frita crocante e refrigerante no copo.", p: 42.9, m: "combo-burger", tags: ["combo", "mais pedido"], top: true, cap: "Lanche + batata + bebida", al: [...BURG, "ovo"], promo: 37.9 },
@@ -46,7 +47,7 @@ export const CASAS: Casa[] = [
     ],
   },
   {
-    slug: "quintal-cafe", nome: "Quintal Café", endereco: "Rua do Exemplo, 210 • Jardim", cor: "#8a5a2b", tema: "claro", estilo: "elegante", mesa: "clara", capa: "/demo/capa-cafe.jpg", premio: "um cappuccino",
+    slug: "quintal-cafe", nome: "Quintal Café", endereco: "Rua do Exemplo, 210 • Jardim", cor: "#8a5a2b", tema: "claro", estilo: "elegante", ui: "revista", mesa: "clara", capa: "/demo/capa-cafe.jpg", premio: "um cappuccino",
     menu: [
       ["Cafés", "cafe", [
         { n: "Espresso da Casa", d: "Grãos especiais, torra média, com crema densa. Acompanha biscoitinho.", p: 8.5, m: "cafe-espresso", tags: ["vegetariano"], al: ["gluten"], com: ["Pão de Queijo (6 un.)", "Bolo de Cenoura da Vó"] },

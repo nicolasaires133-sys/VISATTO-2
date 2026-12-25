@@ -122,7 +122,7 @@ export default function QRCodes() {
 
       <div className={`mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 print:gap-3 ${only ? "print:block" : "print:grid-cols-3"}`}>
         {codes.map((c) => (
-          <div key={c.label} className={`card break-inside-avoid p-4 text-center print:rounded-none print:ring-1 print:ring-black/40 ${only && only !== c.label ? "print:hidden" : ""} ${only === c.label ? "print:mx-auto print:w-[100mm] print:p-8" : ""}`}>
+          <div key={c.label} className={`card paper break-inside-avoid p-4 text-center print:rounded-none print:ring-1 print:ring-black/40 ${only && only !== c.label ? "print:hidden" : ""} ${only === c.label ? "print:mx-auto print:w-[100mm] print:p-8" : ""}`}>
             <div className="rounded-2xl p-3.5 [print-color-adjust:exact] [-webkit-print-color-adjust:exact]" style={dark ? { background: style === "cor" ? readable(r.primary_color || "#cc4a24") : "#0f1522", color: "#fff" } : undefined}>
               {r.logo_url && <img src={r.logo_url} alt="" className="mx-auto mb-1.5 h-9 w-9 rounded-lg bg-white object-cover" />}
               <p className="truncate font-display text-[15px] font-bold">{r.name}</p>
