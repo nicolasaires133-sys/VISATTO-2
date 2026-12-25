@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { notFound } from "next/navigation";
 import CustomerApp from "./CustomerApp";
 import { publicMenu, wifiOf } from "@/lib/menu";
-import { ensureDemoOnce, DEMO_SLUG } from "@/lib/demo";
+import { ensureDemoOnce, DEMOS } from "@/lib/demo";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +13,7 @@ const menuOf = cache((slug: string) => publicMenu(slug));
 
 type Props = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ mesa?: string; modo?: string; prato?: string; equipe?: string }>;
+  searchParams: Promise<{ mesa?: string; modo?: string; prato?: string; equipe?: string; totem?: string }>;
 };
 
 // Título e descrição que aparecem quando o link do cardápio é colado no WhatsApp ou no Instagram
@@ -51,16 +51,16 @@ export default async function Page(props: Props) {
   const { slug } = await props.params;
   const sp = await props.searchParams;
   let menu = await menuOf(slug);
-  if (slug === DEMO_SLUG) {
+  if (DEMOS.includes(slug)) {
     // cardápio de exemplo: cria na primeira visita; depois só confere as novidades quando a página já foi entregue
-    if (menu) after(() => ensureDemoOnce());
+    if (menu) after(() => ensureDemoOnce(slug));
     else {
-      await ensureDemoOnce();
+      await ensureDemoOnce(slug);
       menu = await publicMenu(slug);
     }
   }
   if (!menu) notFound();
   const mesa = String(sp.mesa ?? "").slice(0, 20);
   const wifi = mesa && menu.restaurant.dine_in_enabled ? await wifiOf(slug) : null;
-  return <CustomerApp wifi={wifi} slug={slug} mesa={mesa} modo={sp.modo ?? ""} prato={sp.prato ?? ""} equipe={sp.equipe === "1" && !!mesa} initial={JSON.parse(JSON.stringify(menu))} />;
+  return <CustomerApp wifi={wifi} slug={slug} mesa={mesa} modo={sp.modo ?? ""} prato={sp.prato ?? ""} equipe={sp.equipe === "1" && !!mesa} totem={sp.totem === "1" && !!mesa} initial={JSON.parse(JSON.stringify(menu))} />;
 }

@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { api, dataUrlToBlob, resizeImage, uploadFile } from "@/lib/client";
 import Icon from "@/components/Icon";
 import ModelStudio from "./ModelStudio";
+import Reajuste, { type Antes } from "./Reajuste";
+import { DIAS_CURTOS, lerDias, nomesDosDias } from "@/lib/dias";
 import { OptionsEditor, PromoEditor, fromEditGroups, fromEditPromo, toEditGroups, toEditPromo } from "./OptionsEditor";
 import { usePainel } from "../ctx";
 import { Confirm, Dialog, IconButton, Notice, PageHead, Switch, SwitchRow, Thumb } from "../ui";
@@ -28,6 +30,8 @@ export default function Cardapio() {
   const [delCat, setDelCat] = useState<Category | null>(null);
   const [query, setQuery] = useState("");
   const [only3d, setOnly3d] = useState(false);
+  const [reajuste, setReajuste] = useState(false);
+  const [antes, setAntes] = useState<Antes | null>(null);
 
   async function load() {
     setMenu(await api("/api/painel/items"));
@@ -172,6 +176,12 @@ export default function Cardapio() {
             <Icon name="scan" size={17} /> Sem 3D ({items.length - with3d})
           </button>
         )}
+        {items.length > 0 && (
+          <>
+            <button type="button" className="btn-ghost h-11" onClick={() => setReajuste(true)}><Icon name="tag" size={17} /> Reajustar preços</button>
+            <a href="/api/painel/cardapio-planilha" className="btn-ghost h-11"><Icon name="download" size={17} /> Planilha</a>
+          </>
+        )}
         {addingCat ? (
           <form onSubmit={addCategory} className="flex min-w-0 flex-1 gap-2 sm:max-w-sm">
             <input autoFocus className="input h-11" aria-label="Nome da nova categoria" placeholder="Ex.: Pizzas, Bebidas" maxLength={60} value={newCat} onChange={(e) => setNewCat(e.target.value)} />
@@ -184,6 +194,15 @@ export default function Cardapio() {
           </button>
         )}
       </div>
+
+      {antes && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-emerald-50 px-4 py-3 text-[14.5px] text-emerald-950" role="status">
+          <span className="min-w-0 flex-1 basis-48">{antes.length} {antes.length === 1 ? "preço mudou" : "preços mudaram"}. O cliente já vê os valores novos.</span>
+          <button type="button" className="btn-ghost h-10" onClick={async () => { try { await api("/api/painel/items/precos", { body: { voltar: antes } }); setAntes(null); await load(); toast("Preços de volta como estavam"); } catch (e: any) { toast(e.message); } }}>Desfazer</button>
+          <button type="button" aria-label="Fechar aviso" className="grid h-10 w-10 place-items-center" onClick={() => setAntes(null)}><Icon name="close" size={16} /></button>
+        </div>
+      )}
+      {reajuste && <Reajuste categories={categories} items={items} onClose={() => setReajuste(false)} onDone={(_, a) => { setReajuste(false); setAntes(a); load(); }} />}
 
       {filtering && shown.length === 0 && <p className="mt-10 text-center text-black/55">Nenhum prato encontrado{q ? ` para “${query.trim()}”` : ""}.</p>}
 
@@ -250,6 +269,7 @@ export default function Cardapio() {
                         <p className="mt-1 line-clamp-1 text-[13.5px] text-black/55">
                           <b className="tnum text-[14.5px] text-ink">{brl(i.price_cents)}</b>
                           {i.promo ? <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[11.5px] font-bold text-emerald-800">promoção</span> : null}
+                          {i.week_days?.length ? <span className="ml-1.5 rounded bg-sky-100 px-1.5 py-0.5 text-[11.5px] font-bold text-sky-900">{i.week_days.map((d) => DIAS_CURTOS[d]).join(", ")}</span> : null}
                           {i.options?.length ? <span className="ml-1.5 rounded bg-black/[0.07] px-1.5 py-0.5 text-[11.5px] font-bold text-black/65">{i.options.length} {i.options.length === 1 ? "opção" : "opções"}</span> : null}
                           {i.description ? ` · ${i.description}` : ""}
                         </p>
@@ -446,6 +466,14 @@ function ItemForm({
     }
   }
 
+  async function duplicate() {
+    setBusy(true);
+    try {
+      await api(`/api/painel/items/${draft.id}/duplicar`, { method: "POST" });
+      onSaved(undefined, "Cópia criada logo abaixo, como esgotada até você conferir");
+    } catch (e: any) { setErr(e.message); setBusy(false); }
+  }
+
   async function remove() {
     await api(`/api/painel/items/${draft.id}`, { method: "DELETE" });
     onSaved(undefined, "Prato excluído");
@@ -582,6 +610,11 @@ function ItemForm({
           </div>
           <div className="flex gap-2 border-t border-line p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             {!isNew && (
+              <button type="button" onClick={duplicate} disabled={busy} className="btn-ghost h-12" aria-label="Duplicar prato" title="Duplicar prato">
+                <Icon name="copy" size={17} />
+              </button>
+            )}
+            {!isNew && (
               <button type="button" onClick={() => setAskDelete(true)} className="btn-ghost h-12 text-red-700" aria-label="Excluir prato">
                 <Icon name="trash" size={17} />
               </button>
@@ -651,6 +684,19 @@ function SellFields({ f, setF, others }: { f: Draft; setF: React.Dispatch<React.
           <input type="checkbox" className="mt-0.5 h-5 w-5 accent-[#172033]" checked={!!f.allergens_known} onChange={(e) => setF({ ...f, allergens_known: e.target.checked })} />
           <span><b>Conferi a ficha deste prato.</b> {allergens.length ? "" : "Se nada estiver marcado, o cliente vê “não contém os alergênicos principais”."}</span>
         </label>
+      </section>
+
+      <section>
+        <h3 className="text-[16px] font-bold">Dias em que é servido</h3>
+        <p className="mt-0.5 text-[13.5px] text-black/55">Para pratos de dia certo, como feijoada. Sem nada marcado, vale todos os dias.</p>
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          {DIAS_CURTOS.map((d, k) => (
+            <button key={d} type="button" aria-pressed={!!f.week_days?.includes(k)} onClick={() => setF({ ...f, week_days: f.week_days?.includes(k) ? f.week_days.filter((x) => x !== k) : [...(f.week_days ?? []), k].sort() })} className={chip(!!f.week_days?.includes(k))}>
+              {d}
+            </button>
+          ))}
+        </div>
+        {lerDias(f.week_days).length > 0 && <p className="mt-2 text-[13.5px] font-semibold">O cliente só consegue pedir: {nomesDosDias(lerDias(f.week_days))}.</p>}
       </section>
 
       <section>

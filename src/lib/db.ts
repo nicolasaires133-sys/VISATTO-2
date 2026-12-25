@@ -336,6 +336,27 @@ ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS wifi_name TEXT DEFAULT '';
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS wifi_pass TEXT DEFAULT '';
 ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS daily_goal_cents INTEGER DEFAULT 0;
 
+-- v16: mesa do 3D, estilo do cardápio, dias do prato, ingredientes no 3D e reservas
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS surface TEXT DEFAULT 'madeira';
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS menu_style TEXT DEFAULT 'moderno';
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS booking JSONB DEFAULT '{}'::jsonb;
+ALTER TABLE items ADD COLUMN IF NOT EXISTS week_days JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE items ADD COLUMN IF NOT EXISTS model_pins JSONB DEFAULT '[]'::jsonb;
+CREATE TABLE IF NOT EXISTS bookings (
+  id TEXT PRIMARY KEY,
+  restaurant_id TEXT NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  people INTEGER NOT NULL DEFAULT 2,
+  day DATE NOT NULL,
+  hour TEXT NOT NULL,
+  note TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pedida',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS bookings_rest_day ON bookings(restaurant_id, day);
+
 -- v2: número do pedido único por restaurante
 CREATE UNIQUE INDEX IF NOT EXISTS orders_rest_number ON orders(restaurant_id, number);
 `;

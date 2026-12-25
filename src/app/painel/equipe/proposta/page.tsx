@@ -9,13 +9,14 @@ import { api } from "@/lib/client";
 import { toCents } from "@/lib/dinheiro";
 import { brl } from "@/lib/format";
 import { PLANS, type PlanId } from "@/lib/plans";
+import { EXEMPLOS } from "@/app/home/Exemplos";
 import { usePainel } from "../../ctx";
 import { Notice, PageHead } from "../../ui";
 
 const money = (c: number) => brl(c).replace(/,00$/, "");
 export default function Proposta() {
   const { team } = usePainel();
-  const [f, setF] = useState({ casa: "", contato: "", plano: "profissional" as PlanId, pratos: "10", valor: "", desconto: "", dias: "10", obs: "" });
+  const [f, setF] = useState({ casa: "", contato: "", plano: "profissional" as PlanId, exemplo: "cantina-da-nonna", pratos: "10", valor: "", desconto: "", dias: "10", obs: "" });
   const [emp, setEmp] = useState({ whatsapp: "", email: "" });
   const [qr, setQr] = useState("");
   const [host, setHost] = useState("");
@@ -24,9 +25,10 @@ export default function Proposta() {
   useEffect(() => {
     setHost(window.location.host);
     api("/api/contato").then(setEmp).catch(() => {});
-    QRCode.toString(`${window.location.origin}/r/cantina-da-nonna`, { type: "svg", margin: 0, width: 160 }).then(setQr);
     try { setF((x) => ({ ...x, ...JSON.parse(localStorage.getItem("visatto:proposta") || "{}"), casa: "", contato: "", obs: "" })); } catch {}
   }, []);
+  // o QR abre o exemplo do mesmo tipo de casa
+  useEffect(() => { QRCode.toString(`${window.location.origin}/r/${f.exemplo}`, { type: "svg", margin: 0, width: 160 }).then(setQr); }, [f.exemplo]);
   useEffect(() => { try { localStorage.setItem("visatto:proposta", JSON.stringify({ plano: f.plano, pratos: f.pratos, valor: f.valor, dias: f.dias })); } catch {} }, [f.plano, f.pratos, f.valor, f.dias]);
   if (!team) return <Notice tone="warn">Esta tela é da administração da Visatto.</Notice>;
   const p = PLANS[f.plano], n = Number(f.pratos) || 0, each = toCents(f.valor), off = Math.min(toCents(f.desconto), n * each), total = Math.max(0, n * each - off);
@@ -44,6 +46,7 @@ export default function Proposta() {
         <div className="no-print card space-y-4 p-5">
           {field("casa", "Restaurante", { placeholder: "Ex.: Cantina da Vila", autoFocus: true })}
           {field("contato", "Aos cuidados de", { placeholder: "Nome de quem decide" })}
+          <div><label className="label" htmlFor="p-ex">Tipo de casa (exemplo do QR)</label><select id="p-ex" className="input" value={f.exemplo} onChange={(e) => set({ exemplo: e.target.value })}>{EXEMPLOS.map((x) => <option key={x.slug} value={x.slug}>{x.tipo}</option>)}</select></div>
           <div><label className="label" htmlFor="p-plano">Plano</label><select id="p-plano" className="input" value={f.plano} onChange={(e) => set({ plano: e.target.value as PlanId })}>{(Object.keys(PLANS) as PlanId[]).map((k) => <option key={k} value={k}>{PLANS[k].name}, {money(PLANS[k].cents)} por mês</option>)}</select></div>
           <div className="grid grid-cols-2 gap-3">{field("pratos", "Pratos em 3D", { inputMode: "numeric" })}{field("valor", "Valor por prato", { inputMode: "decimal", placeholder: "R$" })}</div>
           <div className="grid grid-cols-2 gap-3">{field("desconto", "Desconto no 3D", { inputMode: "decimal", placeholder: "R$" })}{field("dias", "Vale por (dias)", { inputMode: "numeric" })}</div>

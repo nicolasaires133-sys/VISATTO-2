@@ -5,6 +5,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { DAY_NAMES, DEFAULT_HOURS, openState, readHours, type Hours } from "@/lib/hours";
 import { api, dataUrlToBlob, resizeImage, uploadFile } from "@/lib/client";
+import { lerReserva } from "@/lib/reservas";
+import { mesaImg, SUPERFICIES } from "@/lib/superficie";
 import { pixPayload, cityFrom, normalizePixKey } from "@/lib/pix";
 import Icon from "@/components/Icon";
 import PasswordField from "@/components/PasswordField";
@@ -48,6 +50,9 @@ export default function Config() {
     pix_name: r.pix_name || "",
     pix_city: r.pix_city || "",
     menu_theme: (r.menu_theme as string) || "claro",
+    menu_style: (r.menu_style as string) || "moderno",
+    surface: (r.surface as string) || "madeira",
+    booking: lerReserva(r.booking) as { on: boolean; max: number; antes: number; aviso: string },
     wifi_name: r.wifi_name || "",
     wifi_pass: r.wifi_pass || "",
     daily_goal: r.daily_goal_cents ? (r.daily_goal_cents / 100).toFixed(2).replace(".", ",") : "",
@@ -145,6 +150,29 @@ export default function Config() {
             </button>
           ))}
         </div>
+        <fieldset>
+          <legend className="label mt-2">Letra dos títulos</legend>
+          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Letra dos títulos">
+            {([["moderno", "Moderno", "Direto e limpo"], ["elegante", "Elegante", "Cafés e casas finas"], ["divertido", "Divertido", "Lanches e doces"]] as const).map(([k, t, d]) => (
+              <button key={k} type="button" role="radio" aria-checked={f.menu_style === k} onClick={() => set({ menu_style: k })} className={`min-w-0 rounded-2xl p-3 text-left ring-1 ${f.menu_style === k ? "ring-2 ring-ink" : "ring-black/10"}`}>
+                <span data-estilo={k} className="block"><span className="block truncate font-display text-[19px] font-bold">{t}</span></span>
+                <span className="mt-0.5 block text-[12.5px] leading-snug text-black/60">{d}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend className="label mt-2">Mesa embaixo do prato em 3D</legend>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5" role="radiogroup" aria-label="Mesa embaixo do prato em 3D">
+            {SUPERFICIES.map((s) => (
+              <button key={s.id} type="button" role="radio" aria-checked={f.surface === s.id} onClick={() => set({ surface: s.id })} className={`overflow-hidden rounded-2xl text-left ring-1 ${f.surface === s.id ? "ring-2 ring-ink" : "ring-black/10"}`}>
+                <span className="block h-14 bg-[#efe6d9] bg-cover" style={s.id === "lisa" ? undefined : { backgroundImage: `url(${mesaImg(s.id)})` }} />
+                <span className="block px-2.5 py-2 text-[13px] font-semibold leading-tight">{s.nome}</span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[13px] text-black/60">Aparece quando o cliente gira o prato na tela. Na câmera, a mesa é a dele.</p>
+        </fieldset>
       </section>
 
       <StorePhotos logo={f.logo_url} cover={f.cover_url} name={f.name} color={f.primary_color} onChange={(patch) => set(patch)} />
@@ -234,6 +262,32 @@ export default function Config() {
       </section>
 
       <HoursEditor h={(f as any).hours ?? DEFAULT_HOURS} onChange={(hours) => set({ hours })} />
+
+      <section id="reservas" className="card scroll-mt-20 space-y-4 p-5">
+        <h2 className="text-[18px] font-extrabold">Reserva de mesa</h2>
+        <SwitchRow on={f.booking.on} onChange={(v) => set({ booking: { ...f.booking, on: v } })} title="Receber reservas pelo cardápio" text="O cliente escolhe dia, horário e quantas pessoas. Você confirma em Reservas e avisa pelo WhatsApp." />
+        {f.booking.on && (
+          <div className="space-y-4 rounded-2xl bg-cream p-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="c-rmax">Máximo de pessoas por reserva</label>
+                <input id="c-rmax" type="number" min={1} max={60} className="input max-w-28" value={f.booking.max} onChange={(e) => set({ booking: { ...f.booking, max: Number(e.target.value) } })} />
+              </div>
+              <div>
+                <label className="label" htmlFor="c-rantes">Antecedência mínima</label>
+                <select id="c-rantes" className="input" value={f.booking.antes} onChange={(e) => set({ booking: { ...f.booking, antes: Number(e.target.value) } })}>
+                  {[[0, "Pode ser na hora"], [1, "1 hora antes"], [2, "2 horas antes"], [4, "4 horas antes"], [12, "12 horas antes"], [24, "1 dia antes"], [48, "2 dias antes"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="label" htmlFor="c-raviso">Aviso para quem reserva (opcional)</label>
+              <input id="c-raviso" className="input" maxLength={160} value={f.booking.aviso} onChange={(e) => set({ booking: { ...f.booking, aviso: e.target.value } })} placeholder="Ex.: seguramos a mesa por 15 minutos" />
+            </div>
+            <p className="text-[13px] text-black/60">Os horários seguem o seu horário de funcionamento, de 30 em 30 minutos. A última reserva é 1 hora antes de fechar.</p>
+          </div>
+        )}
+      </section>
 
       <section className="card space-y-4 p-5">
         <h2 className="text-[18px] font-extrabold">Wi-Fi para o cliente</h2>

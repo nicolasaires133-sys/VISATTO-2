@@ -5,7 +5,7 @@ export const PLANS: Record<PlanId, { name: string; cents: number; sub: string; f
     name: "Essencial",
     cents: 149_00,
     sub: "Para começar com o cardápio e os pedidos.",
-    features: ["Cardápio digital e em papel", "Pedidos na mesa, entrega e retirada", "Conta da mesa com Pix", "Acesso separado para a equipe", "Cupons de desconto"],
+    features: ["Cardápio digital e em papel", "Pedidos na mesa, entrega e retirada", "Conta da mesa com Pix", "Reserva de mesa", "Cardápio na TV e no tablet", "Acesso separado para a equipe", "Cupons de desconto"],
   },
   profissional: {
     name: "Profissional",

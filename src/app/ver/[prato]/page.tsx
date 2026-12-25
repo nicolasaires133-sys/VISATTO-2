@@ -8,6 +8,7 @@ import Logo from "@/components/Logo";
 import Icon from "@/components/Icon";
 import { CAT_ICON } from "@/lib/catIcons";
 import { demoDims, demoFile } from "@/lib/demoModels";
+import { PINOS } from "@/lib/pinos";
 import { CATEGORIAS, PRATOS } from "@/lib/pratosDemo";
 
 export default function Ver({ params }: { params: Promise<{ prato: string }> }) {
@@ -25,7 +26,7 @@ export default function Ver({ params }: { params: Promise<{ prato: string }> }) 
       <h1 className="mt-5 text-[28px] font-bold leading-tight">{p.name}</h1>
       <p className="mt-1 text-[15px] text-slate">{p.desc}</p>
       <div className="mt-4">
-        <DishViewer arId={atual} arItems={outros} onArExit={(id) => id !== atual && router.push(`/ver/${id}`)} model={{ glb: demoFile(p.file, "glb"), usdz: demoFile(p.file, "usdz"), dims: demoDims(p.file) }} alt={`${p.name} em 3D`} height={340} hideDims color="#E4572E" arTitle={p.name} arSubtitle="Cardápio de exemplo do Visatto" arAction="Quero no meu restaurante" onArAction={() => router.push("/cadastro")} />
+        <DishViewer arId={atual} arItems={outros} onArExit={(id) => id !== atual && router.push(`/ver/${id}`)} model={{ glb: demoFile(p.file, "glb"), usdz: demoFile(p.file, "usdz"), dims: demoDims(p.file), pins: PINOS[p.file] }} surface={cat === "hamburgueres" || cat === "japonesa" ? "ardosia" : cat === "cafeteria" || cat === "sobremesas" ? "clara" : "madeira"} alt={`${p.name} em 3D`} height={340} hideDims color="#E4572E" arTitle={p.name} arSubtitle="Cardápio de exemplo do Visatto" arAction="Quero no meu restaurante" onArAction={() => router.push("/cadastro")} />
       </div>
       <h2 className="mt-7 text-[18px] font-bold">Escolha outro prato</h2>
       <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Categorias">

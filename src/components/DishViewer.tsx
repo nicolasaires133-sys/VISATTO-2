@@ -12,6 +12,8 @@ import { readable } from "@/lib/color";
 import { liteGlb } from "@/lib/demoModels";
 import { isHot } from "@/lib/quente";
 import { brl } from "@/lib/format";
+import { SUPERFICIES, type Superficie } from "@/lib/superficie";
+import type { Pino } from "@/lib/pinos";
 
 declare module "react" {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -22,7 +24,7 @@ declare module "react" {
   }
 }
 
-export type DishModel = { glb: string; usdz?: string; dims?: { w: number; d: number; h: number } | null };
+export type DishModel = { glb: string; usdz?: string; dims?: { w: number; d: number; h: number } | null; pins?: Pino[] };
 
 function inAppBrowser() {
   if (typeof navigator === "undefined") return false;
@@ -65,7 +67,7 @@ async function canUseLite() {
 
 /** Um prato que dá para trazer para a mesa sem sair da câmera. */
 export type ArDish = { id: string; name: string; price_cents?: number; glb: string; image?: string; canAdd?: boolean };
-const AR_TEXT = { searching: "Procurando a mesa...", hint: "Aponte para a mesa e mova o celular devagar", drag: "Arraste para mudar de lugar", add: "Adicionar", added: "No pedido", others: "Ver outro prato aqui", loading: "Trazendo o prato...", top: "De cima", side: "De lado", close: "De perto" };
+const AR_TEXT = { searching: "Procurando a mesa...", hint: "Aponte para a mesa e mova o celular devagar", drag: "Arraste para mudar de lugar", add: "Adicionar", added: "No pedido", others: "Ver outro prato aqui", loading: "Trazendo o prato...", top: "De cima", side: "De lado", close: "De perto", inside: "Toque para ver o que tem no prato" };
 
 export default function DishViewer({
   model,
@@ -92,6 +94,7 @@ export default function DishViewer({
   onArAdd,
   onArExit,
   arText,
+  surface = "lisa",
 }: {
   model: DishModel;
   poster?: string;
@@ -124,6 +127,8 @@ export default function DishViewer({
   onArExit?: (id: string) => void;
   /** textos da câmera no idioma do cliente */
   arText?: Partial<typeof AR_TEXT>;
+  /** mesa que aparece embaixo do prato na tela */
+  surface?: Superficie;
   /** tenta abrir a câmera sozinho assim que o prato carrega (página do App Clip) */
   autoOpen?: boolean;
 }) {
@@ -160,6 +165,19 @@ export default function DishViewer({
   onTableRef.current = onTable;
   const onArExitRef = useRef(onArExit);
   onArExitRef.current = onArExit;
+  // ingredientes marcados no prato: o ponto tocado mostra o nome e a câmera chega perto
+  const [pin, setPin] = useState(-1);
+  const pins = model.pins ?? [];
+  function focus(i: number) {
+    const el = ref.current, p = pins[i];
+    if (!el || !p) return;
+    if (pin === i) { setPin(-1); el.cameraOrbit = orbit; return; }
+    setPin(i);
+    setTouched(true);
+    el.autoRotate = false;
+    const flat = Math.hypot(p.p[0], p.p[2]) < 0.012, a = flat ? Math.atan2(p.n[0], p.n[2]) : Math.atan2(p.p[0], p.p[2]);
+    el.cameraOrbit = `${Math.round((a * 180) / Math.PI)}deg ${p.n[1] > 0.6 ? 48 : 64}deg 82%`;
+  }
   const current = arItems?.find((x) => x.id === onTable);
   const heat = (id: string, name: string) => (id === (arId ?? "") && hot !== undefined ? hot : isHot(name));
   const heatRef = useRef(false);
@@ -198,6 +216,7 @@ export default function DishViewer({
       playOnce(el);
       setSwapping(false);
       cena?.finish(el, { hot: heatRef.current, dark });
+      cena?.mesa(el, surface);
       // o modo de AR é escolhido de forma assíncrona; confere de novo em seguida
       for (const ms of [300, 1000, 2500]) timers.push(setTimeout(() => setCanAR(Boolean(el.canActivateAR)), ms));
       if (!logged.current) {
@@ -243,6 +262,8 @@ export default function DishViewer({
         setArMsg("");
         setArOn(true);
         setPlaced(false);
+        setPin(-1);
+        cena?.semMesa(el, true);
         try {
           setAlpha(0);
           setArSearching(true);
@@ -259,6 +280,7 @@ export default function DishViewer({
         setArSearching(false);
         setArOn(false);
         setPlaced(false);
+        cena?.semMesa(el, false);
         fades.forEach(clearTimeout);
         try { setAlpha(1); } catch {}
         onArExitRef.current?.(onTableRef.current);
@@ -285,7 +307,7 @@ export default function DishViewer({
       el.removeEventListener("camera-change", onCam);
       el.removeEventListener("quick-look-button-tapped", onQL);
     };
-  }, [ready, onEvent, src, model.glb, dark]);
+  }, [ready, onEvent, src, model.glb, dark, surface]);
 
   // iPhone no Safari: abre o App Clip do Variant Launch numa página só do prato, com a câmera própria
   const launchIos = iosXr?.status === "launch-required" && Boolean(iosXr.getLaunchUrl);
@@ -327,6 +349,7 @@ export default function DishViewer({
     if (!el) return;
     setTouched(true);
     el.autoRotate = false;
+    setPin(-1);
     el.cameraOrbit = orbit;
   }
 
@@ -373,7 +396,7 @@ export default function DishViewer({
 
   return (
     <div>
-      <div className="relative overflow-hidden rounded-2xl" style={{ height, background: background ?? "radial-gradient(90% 60% at 50% 30%, #fbf6ee 0%, #efe6d9 46%, #cdbfac 100%)" }}>
+      <div className="relative overflow-hidden rounded-2xl" style={{ height, background: background ?? (SUPERFICIES.find((s) => s.id === surface)?.fundo || "radial-gradient(90% 60% at 50% 30%, #fbf6ee 0%, #efe6d9 46%, #cdbfac 100%)") }}>
         {ready && src && !failed && (
           <model-viewer
             ref={ref}
@@ -405,6 +428,11 @@ export default function DishViewer({
           >
             <div slot="progress-bar" />
             <div slot="ar-button" style={{ display: "none" }} />
+            {loaded && !arOn && onTable === (arId ?? "") && pins.map((p, i) => (
+              <button key={i} type="button" slot={`hotspot-${i}`} data-position={p.p.join(" ")} data-normal={p.n.join(" ")} data-visibility-attribute="visivel" className="pino" data-on={pin === i || undefined} aria-label={p.t} aria-pressed={pin === i} onClick={() => focus(i)}>
+                <span>{p.t}</span>
+              </button>
+            ))}
             {arSearching && (
               <div className="ar-searching" role="status" aria-live="polite">
                 <span className="ar-dots" aria-hidden="true">
@@ -454,19 +482,27 @@ export default function DishViewer({
           </div>
         )}
         {loaded && !touched && !angles && !dark && !hideHint && (
-          <span className="pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/90 px-3 py-1.5 fs-12 font-semibold text-black/70">
+          <span className="pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 fs-12 font-semibold" style={{ background: "rgb(255 255 255 / 0.92)", color: "#3d4659" }}>
             <Icon name="rotate" size={14} />
             Gire com o dedo
           </span>
         )}
         {loaded && !dark && !hideHint && (touched || angles) && (
-          <div className="animate-fade absolute bottom-2.5 left-1/2 flex -translate-x-1/2 rounded-full bg-white/90 p-1 text-[#172033] shadow-sm ring-1 ring-black/10">
+          <div className="animate-fade absolute bottom-2.5 left-1/2 flex -translate-x-1/2 rounded-full p-1 shadow-sm" style={{ background: "rgb(255 255 255 / 0.92)", color: "#172033" }}>
             {([["top", "0deg 4deg 100%"], ["side", "20deg 84deg 96%"], ["close", "35deg 58deg 62%"]] as const).map(([k, o]) => (
-              <button key={k} type="button" onClick={() => look(o)} className="min-h-9 whitespace-nowrap rounded-full px-3 fs-12.5 font-semibold transition-colors hover:bg-black/5 active:bg-black/10">{txt[k]}</button>
+              <button key={k} type="button" onClick={() => look(o)} className="min-h-9 whitespace-nowrap rounded-full px-3 fs-12.5 font-semibold active:opacity-60">{txt[k]}</button>
             ))}
           </div>
         )}
       </div>
+
+      {loaded && pins.length > 0 && !dark && (
+        <div className="no-scrollbar mt-2.5 flex items-center gap-1.5 overflow-x-auto" role="group" aria-label={txt.inside}>
+          {pins.map((p, i) => (
+            <button key={i} type="button" aria-pressed={pin === i} onClick={() => focus(i)} className={`min-h-9 shrink-0 rounded-full px-3 fs-13 font-semibold transition-colors ${pin === i ? "bg-ink text-white" : "bg-black/[0.06] text-black/75"}`}>{p.t}</button>
+          ))}
+        </div>
+      )}
 
       {dims && !hideDims && <p className="mt-2 text-center fs-13 text-black/60">Tamanho real: {dims}</p>}
 

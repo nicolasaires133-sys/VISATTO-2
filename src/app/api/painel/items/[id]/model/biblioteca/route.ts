@@ -4,8 +4,9 @@ import { ok, fail } from "@/lib/http";
 import { actor } from "@/lib/actor";
 import { demoDims, demoFile } from "@/lib/demoModels";
 import { getItemModel, processAndStore } from "@/lib/modelPipeline";
+import { escalarPinos, PINOS } from "@/lib/pinos";
 import { PRATOS } from "@/lib/pratosDemo";
-import { deleteFile, readPublic } from "@/lib/storage";
+import { deleteIfUnused, readPublic } from "@/lib/storage";
 
 export const maxDuration = 60;
 
@@ -36,8 +37,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
                 model_error='', model_progress=100, model_published=FALSE, model_updated_at=NOW() WHERE id=$1`,
         [id, glb, demoFile(p.file, "usdz"), dims.w, JSON.stringify(dims)]
       );
-      await Promise.all([deleteFile(row.model_glb_url), deleteFile(row.model_usdz_url), deleteFile(row.model_src_url)]);
+      await Promise.all([deleteIfUnused(row.model_glb_url), deleteIfUnused(row.model_usdz_url), deleteIfUnused(row.model_src_url)]);
     }
+    await db.query(`UPDATE items SET model_pins=$2::jsonb WHERE id=$1`, [id, JSON.stringify(escalarPinos(PINOS[p.file] ?? [], width / dims.w))]);
     // prato sem foto ganha a imagem do 3D (sai junto se o 3D for tirado)
     await db.query(
       `UPDATE items SET model_source='biblioteca', image=CASE WHEN COALESCE(image,'')='' AND COALESCE(photo_mode,'auto')<>'none' THEN $2 ELSE image END WHERE id=$1`,

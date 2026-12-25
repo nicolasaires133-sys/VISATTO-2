@@ -31,7 +31,7 @@ export default function Contato() {
       setState("");
     }
   }
-  const cls = "h-12 w-full rounded-xl bg-white/[0.07] px-4 text-[16px] text-white ring-1 ring-white/20 placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#ff7a4d]";
+  const cls = "h-12 w-full rounded-xl bg-white/[0.07] px-4 text-[16px] text-white ring-1 ring-white/20 placeholder:text-white/60 focus:outline-none focus:ring-2 focus:ring-[#ff7a4d]";
   const field = (id: "name" | "phone" | "restaurant" | "city", label: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <div>
       <label htmlFor={`i-${id}`} className="mb-1.5 block text-[14.5px] font-semibold text-white/80">{label}</label>

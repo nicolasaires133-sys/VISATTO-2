@@ -31,6 +31,7 @@ export default function Privacidade() {
       <ul>
         <li>No pedido na mesa: número da mesa, itens e observações.</li>
         <li>No pedido de entrega: nome, telefone, endereço e forma de pagamento.</li>
+        <li>Na reserva de mesa: nome, WhatsApp, dia, horário, número de pessoas e observação. O restaurante usa só para falar sobre a reserva.</li>
         <li>Conversas com o garçom de IA, quando o restaurante usa esse recurso.</li>
         <li>Nota e comentário de avaliação, quando o cliente decide avaliar.</li>
         <li>Aceite para receber novidades pelo WhatsApp, só quando o cliente marca essa opção.</li>
@@ -72,6 +73,7 @@ export default function Privacidade() {
       <ul>
         <li>Dados da conta e do cardápio: enquanto a conta existir.</li>
         <li>Pedidos e avaliações: enquanto a conta do restaurante existir, ou até o restaurante pedir a exclusão.</li>
+        <li>Reservas de mesa: apagadas 90 dias depois da data marcada.</li>
         <li>Registro dos pagamentos da assinatura: pelo prazo que a lei fiscal exige, mesmo depois da exclusão da conta. Contatos feitos pelo site: até o fim da conversa, ou quando a pessoa pedir para apagar.</li>
         <li>Links de recuperação de senha: valem por 1 hora e funcionam uma vez só.</li>
         <li>Quando o restaurante exclui a conta (Configurações → Conta e segurança), apagamos cardápio, fotos, modelos 3D, pedidos, avaliações e dados de clientes daquela conta. Cópias de segurança dos fornecedores são apagadas no ciclo normal deles.</li>

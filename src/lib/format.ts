@@ -63,6 +63,12 @@ export type MenuItem = {
   caption?: string;
   /** "auto": foto ou, sem foto, um desenho do prato; "none": o dono prefere sem foto */
   photo_mode?: "auto" | "none";
+  /** dias em que o prato é servido (0 = domingo); vazio: todos */
+  week_days?: number[];
+  /** hoje não é dia deste prato */
+  off_day?: boolean;
+  /** ingredientes marcados no 3D */
+  model_pins?: import("./pinos").Pino[];
   /** quantidade de hoje (null: não controla) */
   stock?: number | null;
   /** quantos restam, quando está acabando */
@@ -74,7 +80,7 @@ export type ModelStatus = "nenhum" | "gerando" | "processando" | "revisar" | "pr
 
 /** Item como o cliente recebe (sem dados internos). */
 export type PublicItem = Omit<MenuItem, `model_${string}` | "cost_cents"> & {
-  model: { glb: string; usdz: string; dims: { w: number; d: number; h: number } | null } | null;
+  model: { glb: string; usdz: string; dims: { w: number; d: number; h: number } | null; pins?: import("./pinos").Pino[] } | null;
   /** pratos que os clientes mais pedem junto com este (calculado dos pedidos) */
   bought?: string[];
   /** um dos mais pedidos do restaurante nos últimos 30 dias */
@@ -116,7 +122,14 @@ export type PublicRestaurant = {
   pay_methods?: import("./delivery").PayMethod[];
   /** aparência do cardápio do cliente */
   menu_theme?: "claro" | "escuro" | "auto";
+  /** letra do cardápio e mesa que aparece embaixo do prato em 3D */
+  menu_style?: "moderno" | "elegante" | "divertido";
+  surface?: import("./superficie").Superficie;
+  booking?: import("./reservas").Reserva;
 };
+
+/** "Mesa 5", "Mesa 5 · Ana" ou "Totem · Ana". */
+export const mesaNome = (o: { table_label: string; customer_name?: string }) => `${/^totem/i.test(o.table_label) ? "" : "Mesa "}${o.table_label}${o.customer_name ? ` · ${o.customer_name}` : ""}`;
 
 export const PAYMENT_LABEL: Record<string, string> = { pix: "Pix", cartao: "Cartão na entrega", dinheiro: "Dinheiro" };
 

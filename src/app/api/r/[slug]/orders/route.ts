@@ -7,6 +7,7 @@
 import { getDB, newId } from "@/lib/db";
 import { ok, fail, toCents } from "@/lib/http";
 import { loadMenu, restaurantBySlug } from "@/lib/menu";
+import { nomesDosDias } from "@/lib/dias";
 import { isLocked } from "@/lib/empresa";
 import { allow, clientIp } from "@/lib/limit";
 import { priceWith } from "@/lib/options";
@@ -102,6 +103,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   // prato que saiu do cardápio: avisa em vez de mandar o pedido sem ele
   if (gone.length) return fail("Um prato do seu pedido não está mais no cardápio. Atualize a página e confira a sacola.", 409, { code: "menu_changed" });
   if (!lines.length) return fail("Seu carrinho está vazio.");
+  const off = lines.find((l) => l.item.off_day);
+  if (off) return fail(`${off.item.name} é servido só em alguns dias: ${nomesDosDias(off.item.week_days)}. Tire da sacola para continuar.`, 409, { code: "sold_out" });
   const unavailable = lines.filter((l) => !l.item.available);
   if (unavailable.length) return fail(`Esgotado no momento: ${[...new Set(unavailable.map((l) => l.item.name))].join(", ")}. Tire da sacola para continuar.`, 409, { code: "sold_out" });
   // prato com quantidade contada: soma as linhas do mesmo prato

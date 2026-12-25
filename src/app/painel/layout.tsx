@@ -17,6 +17,7 @@ import type { PainelState } from "./ctx";
 const NAV = [
   { href: "/painel", label: "Pedidos", short: "Pedidos", icon: "receipt", group: "Dia a dia" },
   { href: "/painel/cardapio", label: "Cardápio", short: "Cardápio", icon: "list", group: "Dia a dia" },
+  { href: "/painel/reservas", label: "Reservas", short: "Reservas", icon: "clock", group: "Dia a dia", mobileHidden: true },
   { href: "/painel/estoque", label: "Pratos de hoje", short: "Pratos", icon: "bowl", group: "Dia a dia", mobileHidden: true },
   { href: "/painel/qrcodes", label: "QR codes e links", short: "QR codes", icon: "qr", group: "Dia a dia" },
   { href: "/painel/cupons", label: "Cupons", short: "Cupons", icon: "tag", group: "Dia a dia", mobileHidden: true },
@@ -57,6 +58,8 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
   const [state, setState] = useState<(Pick<PainelState, "restaurant" | "aiEnabled" | "waiter" | "team" | "counts" | "role" | "member" | "plan" | "locked" | "support"> & { pending?: number }) | null>(null);
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [calls, setCalls] = useState<Call[]>([]);
+  const [bookings, setBookings] = useState(0);
+  const bookingsRef = useRef(0);
   const [offline, setOffline] = useState(false);
   const [sound, setSoundState] = useState(false);
   const soundRef = useRef(false);
@@ -84,12 +87,15 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
 
   const refreshOrders = useCallback(async () => {
     try {
-      const d = await api<{ orders: Order[]; calls: Call[] }>("/api/painel/orders");
+      const d = await api<{ orders: Order[]; calls: Call[]; bookings: number }>("/api/painel/orders");
       const calls = d.calls || [];
       if (known.current && soundRef.current) {
         if (d.orders.some((o) => o.status === "novo" && !known.current!.orders.has(o.id))) beep("pedido");
         else if (calls.some((c) => !known.current!.calls.has(c.id))) beep("chamado");
+        else if ((d.bookings || 0) > bookingsRef.current) beep("chamado");
       }
+      bookingsRef.current = d.bookings || 0;
+      setBookings(d.bookings || 0);
       known.current = { orders: new Set(d.orders.map((o) => o.id)), calls: new Set(calls.map((c) => c.id)) };
       setOrders(d.orders);
       setCalls(calls);
@@ -187,7 +193,7 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
   };
 
   return (
-    <PainelCtx.Provider value={{ ...state, reload, orders, calls, offline, refreshOrders, setOrders, setCalls, sound, setSound, toast }}>
+    <PainelCtx.Provider value={{ ...state, reload, orders, calls, bookings, offline, refreshOrders, setOrders, setCalls, sound, setSound, toast }}>
       <a href="#conteudo" className="no-print sr-only z-[90] rounded-xl bg-ink px-4 py-3 font-semibold text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Pular para o conteúdo</a>
       <div className="min-h-dvh md:flex">
         {/* Computador: menu lateral claro, agrupado pelo que a pessoa faz */}
@@ -221,6 +227,7 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
                       {n.href === "/painel" && pending > 0 && (
                         <span className="tnum grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1.5 text-[11.5px] font-bold text-white">{pending}</span>
                       )}
+                      {n.href === "/painel/reservas" && bookings > 0 && <span className="tnum grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1.5 text-[11.5px] font-bold text-white">{bookings}</span>}
                       {n.team && !!state.pending && <span className="tnum grid h-5 min-w-5 place-items-center rounded-full bg-ink px-1.5 text-[11.5px] font-bold text-white">{state.pending}</span>}
                     </Link>
                   ))}
@@ -290,6 +297,7 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
                 <Icon name={n.icon} size={19} />
               </span>
               {n.short}
+              {n.href === "/painel/reservas" && bookings > 0 && <span className="tnum absolute right-[calc(50%-26px)] top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brand px-1 text-[10.5px] font-bold text-white ring-2 ring-white">{bookings}</span>}
               {n.href === "/painel" && pending > 0 && (
                 <span className="tnum absolute right-[calc(50%-26px)] top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brand px-1 text-[10.5px] font-bold text-white ring-2 ring-white">{pending}</span>
               )}
@@ -298,7 +306,7 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
           <button onClick={() => (crewRole ? logout() : setMore(true))} data-tour="nav-/painel/config" className={`relative flex flex-1 flex-col items-center gap-1 pb-2 pt-2.5 text-[11px] font-semibold ${hiddenNav.some((n) => isActive(n.href)) ? "text-ink" : "text-slate"}`}>
             <span className={`grid h-7 w-12 place-items-center rounded-full ${hiddenNav.some((n) => isActive(n.href)) ? "bg-ink text-white" : ""}`}><Icon name={crewRole ? "logout" : "menu"} size={19} /></span>
             {crewRole ? "Sair" : "Mais"}
-            {!!state.pending && <span aria-hidden className="absolute right-[calc(50%-18px)] top-2 h-2.5 w-2.5 rounded-full bg-brand ring-2 ring-white" />}
+            {(!!state.pending || (!crewRole && bookings > 0)) && <span aria-hidden className="absolute right-[calc(50%-18px)] top-2 h-2.5 w-2.5 rounded-full bg-brand ring-2 ring-white" />}
           </button>
         </nav>
       </div>
@@ -311,6 +319,7 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
                 <li key={n.href}>
                   <Link href={n.href} onClick={() => setMore(false)} aria-current={isActive(n.href) ? "page" : undefined} className={`flex min-h-14 items-center gap-3 rounded-2xl px-3.5 text-[15px] font-semibold ${isActive(n.href) ? "bg-ink text-white" : "bg-cream"}`}>
                     <Icon name={n.icon} size={19} /> <span className="min-w-0 flex-1 leading-tight">{n.label}</span>
+                    {n.href === "/painel/reservas" && bookings > 0 && <span className="tnum grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1.5 text-[11.5px] font-bold text-white">{bookings}</span>}
                     {n.team && !!state.pending && <span className="tnum grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1.5 text-[11.5px] font-bold text-white">{state.pending}</span>}
                   </Link>
                 </li>

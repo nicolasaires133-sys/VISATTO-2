@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "@fontsource-variable/schibsted-grotesk/wght.css";
 @import "@fontsource-variable/onest/wght.css";
+@import "@fontsource-variable/newsreader/wght.css";
+@import "@fontsource-variable/gabarito/wght.css";
 
 /* Visatto: "ficha técnica do prato". Porcelana clara, tinta azul-marinho e a brasa do ícone só onde importa.
    Linhas de medida (cotas, em cm) são a assinatura visual: é o tamanho real que o produto entrega.
@@ -405,6 +407,20 @@ details.faq[open]::details-content { block-size: auto; }
 .ar-card-t b { font-size: 16.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ar-add, .ar-ok { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: 46px; padding: 0 18px; border-radius: 14px; font-size: 15.5px; font-weight: 700; color: #fff; }
 .ar-ok { background: #1f7a4d; }
+
+/* ingredientes marcados no prato em 3D */
+.pino { position: relative; width: 40px; height: 40px; padding: 0; border: 0; background: none; cursor: pointer; transition: opacity .2s; --min-hotspot-opacity: 0; }
+.pino::before { content: ""; position: absolute; inset: 13px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(255, 255, 255, .38), 0 1px 6px rgba(0, 0, 0, .45); transition: transform .2s, background-color .2s; }
+.pino[data-on]::before { transform: scale(1.25); background: #172033; box-shadow: 0 0 0 4px #fff, 0 1px 8px rgba(0, 0, 0, .5); }
+.pino span { position: absolute; left: 50%; bottom: 36px; transform: translateX(-50%); white-space: nowrap; padding: 6px 11px; border-radius: 999px; background: #172033; color: #fff; font: 600 13.5px/1.2 var(--font-sans); opacity: 0; pointer-events: none; transition: opacity .2s; }
+.pino[data-on] span { opacity: 1; }
+.pino:not([data-visivel]):not([data-on]) { opacity: 0; pointer-events: none; }
+
+/* estilo do cardápio, escolhido pela casa: muda a letra dos títulos e o arredondado */
+[data-estilo="elegante"] { --font-display: "Newsreader Variable", Georgia, serif; --font-wide: "Newsreader Variable", Georgia, serif; }
+[data-estilo="divertido"] { --font-display: "Gabarito Variable", "Onest Variable", sans-serif; --font-wide: "Gabarito Variable", "Onest Variable", sans-serif; }
+[data-estilo="elegante"] :is(h1, h2, h3, .font-display) { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.01em; }
+[data-estilo="divertido"] :is(h1, h2, h3, .font-display) { font-family: var(--font-display); font-weight: 750; letter-spacing: 0; }
 
 /* ===== fundo da página inicial: luzes de salão, malha de pontos e piso ===== */
 .cine-aurora {

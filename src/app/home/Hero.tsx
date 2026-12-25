@@ -90,7 +90,7 @@ export default function Hero() {
             <Link href="/cadastro" className="cine-btn">Criar meu cardápio grátis</Link>
             <SeeOnTable prato="pizza" label="Ver em 3D" icon="cube" />
           </div>
-          <span className="flex items-center gap-2 text-[13px] text-white/45"><span className="scroll-cue" aria-hidden /> Role para ver</span>
+          <span className="flex items-center gap-2 text-[13px] text-white/60"><span className="scroll-cue" aria-hidden /> Role para ver</span>
         </div>
 
         {/* 2: tamanho real */}

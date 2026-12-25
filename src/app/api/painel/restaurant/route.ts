@@ -6,6 +6,8 @@ import { isAdminAccount } from "@/lib/admin";
 import { readLoyalty } from "@/lib/loyalty";
 import { readMode, readPayMethods, readZones } from "@/lib/delivery";
 import { normalizePixKey } from "@/lib/pix";
+import { lerReserva } from "@/lib/reservas";
+import { lerSuperficie } from "@/lib/superficie";
 import { planState } from "@/lib/plans";
 import { empresa, isLocked } from "@/lib/empresa";
 
@@ -27,7 +29,7 @@ export async function GET() {
     [r.id]
   );
   const { readHours } = await import("@/lib/hours");
-  return ok({ restaurant: { ...r, loyalty: readLoyalty(r.loyalty), hours: readHours(r.hours), delivery_zones: readZones(r.delivery_zones), delivery_mode: readMode(r.delivery_mode), pay_methods: readPayMethods(r.pay_methods) }, aiEnabled: aiEnabled(), waiter: waiterEnabled(), counts: c, team: isAdminAccount(r.id), role: "dono", plan: planState(r), locked: await isLocked(r), support: await support(), pending: isAdminAccount(r.id) ? await pendingWork(db) : 0 });
+  return ok({ restaurant: { ...r, loyalty: readLoyalty(r.loyalty), booking: lerReserva(r.booking), hours: readHours(r.hours), delivery_zones: readZones(r.delivery_zones), delivery_mode: readMode(r.delivery_mode), pay_methods: readPayMethods(r.pay_methods) }, aiEnabled: aiEnabled(), waiter: waiterEnabled(), counts: c, team: isAdminAccount(r.id), role: "dono", plan: planState(r), locked: await isLocked(r), support: await support(), pending: isAdminAccount(r.id) ? await pendingWork(db) : 0 });
 }
 
 async function support() {
@@ -85,7 +87,7 @@ export async function PUT(req: Request) {
        accepting_orders=$13, pix_key=$14, google_review_url=$15, hours=$18::jsonb,
        logo_url=$19, cover_url=$20, pickup_enabled=$21, pickup_eta=$22, delivery_eta=$23, delivery_mode=$24,
        delivery_zones=$25::jsonb, free_delivery_cents=$26, pix_name=$27, pix_city=$28, pay_methods=$29::jsonb,
-       menu_theme=$30, wifi_name=$31, wifi_pass=$32, daily_goal_cents=$33
+       menu_theme=$30, wifi_name=$31, wifi_pass=$32, daily_goal_cents=$33, surface=$34, menu_style=$35, booking=$36::jsonb
      WHERE id=$1`,
     [
       r.id,
@@ -121,6 +123,9 @@ export async function PUT(req: Request) {
       String(b.wifi_name ?? r.wifi_name ?? "").trim().slice(0, 40),
       String(b.wifi_pass ?? r.wifi_pass ?? "").trim().slice(0, 70),
       b.daily_goal_cents != null ? Math.min(100_000_000, Math.max(0, toCents(b.daily_goal_cents) || 0)) : (r.daily_goal_cents ?? 0),
+      lerSuperficie(b.surface ?? r.surface),
+      ["moderno", "elegante", "divertido"].includes(b.menu_style) ? b.menu_style : r.menu_style || "moderno",
+      JSON.stringify(lerReserva(b.booking && typeof b.booking === "object" ? b.booking : r.booking)),
     ]
   );
   return ok({ ok: true });

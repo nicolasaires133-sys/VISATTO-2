@@ -39,7 +39,7 @@ export default function Calculadora() {
             <p className="mt-5 text-[18px] leading-relaxed text-white/75">
               {pay <= DAYS ? <>O plano {plan.name}, de {brl(plan.cents).replace(/,00$/, "")} por mês, se paga em <b className="text-white">{pay} {pay === 1 ? "dia" : "dias"} de casa aberta</b>.</> : <>Com esses números, o plano {plan.name} ainda não se paga no mês. O Essencial custa {brl(PLANS.essencial.cents).replace(/,00$/, "")}.</>}
             </p>
-            <p className="mt-6 max-w-md text-[14px] leading-relaxed text-white/50">
+            <p className="mt-6 max-w-md text-[14px] leading-relaxed text-white/60">
               Simulação sobre o faturamento, com {DAYS} dias por mês. Um <a className="underline underline-offset-4 hover:text-white" href="https://gironews.com/food-service/estabelecimentos-com-cardapios-digitais-podem-alcancar-de-10-a-25-no-ticket-medio/" target="_blank" rel="noopener">levantamento da Goomer</a>, empresa do setor, fala em 10% a 25% a mais com cardápio digital. Começamos em 5% para ser cuidadosos.
             </p>
           </div>

@@ -86,3 +86,16 @@ def mat_mesa(i=0):
     g = Mat(f'mesa{i}'); r = g.noise(.35, 7, .6, g.vec((.07, 1, 1), warp=.8, wscale=.06), .8); f = g.noise(1.6, 6, .72, g.vec((.05, 6, 3)))
     ring = g.math('ABSOLUTE', g.add(g.math('FRACT', g.mul(r, 6)), -.5)); k = .06 * (i % 3 - 1)
     col = g.ramp(g.add(g.add(g.mul(ring, .7), g.mul(f, .55)), k), [(.15, '#33190d'), (.4, '#52301b'), (.65, '#6f4629'), (.95, '#8d613b')]); return g.done(col, g.step(f, .3, .7, .38, .6), g.add(g.mul(f, .6), g.mul(ring, .25)), .05)
+
+def mat_mesa_clara(i=0):
+    """tábua de madeira clara (cafeteria)"""
+    g = Mat(f'clara{i}'); r = g.noise(.35, 7, .6, g.vec((.07, 1, 1), warp=.8, wscale=.06), .8); f = g.noise(1.6, 6, .72, g.vec((.05, 6, 3)))
+    ring = g.math('ABSOLUTE', g.add(g.math('FRACT', g.mul(r, 6)), -.5)); k = .05 * (i % 3 - 1)
+    return g.done(g.ramp(g.add(g.add(g.mul(ring, .6), g.mul(f, .55)), k), [(.15, '#a97c4f'), (.4, '#c29a6b'), (.65, '#d6b487'), (.95, '#e6cda6')]), g.step(f, .3, .7, .42, .62), g.add(g.mul(f, .5), g.mul(ring, .2)), .04)
+def mat_marmore():
+    """mármore branco com veios cinza"""
+    g = Mat('marmore'); v = g.vec((.010, .018, .015), warp=.55, wscale=.025); n = g.noise(1.0, 10, .56, v, .5); veio = g.math('ABSOLUTE', g.add(n, -.5)); fino = g.math('ABSOLUTE', g.add(g.noise(2.4, 10, .58, v, .8), -.5)); nuv = g.noise(.03, 6, .6); f = g.noise(.05, 4)
+    c = g.ramp(nuv, [(.3, '#e6e3de'), (.7, '#f6f4f0')]); c = g.mix(g.mul(g.step(veio, .02, .0), g.step(f, .35, .65, .1, .7)), c, '#8c8a8b'); c = g.mix(g.mul(g.step(fino, .010, .0), .35), c, '#a59c90'); return g.done(c, .22)
+def mat_ardosia_mesa():
+    """pedra escura fosca"""
+    g = Mat('ardosia'); n = g.noise(.12, 9, .68); f = g.noise(1.4, 6, .7); return g.done(g.ramp(g.add(g.mul(n, .7), g.mul(f, .3)), [(.36, '#15181b'), (.5, '#2a2e33'), (.64, '#4a5056')]), g.step(f, .3, .7, .45, .65), g.add(g.mul(n, .7), g.mul(f, .4)), .12)

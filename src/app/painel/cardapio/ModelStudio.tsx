@@ -8,6 +8,7 @@ import { ACAI_SIZES, BURGER_TYPES, PIZZA_FLAVORS, TEMPLATES, guessVariant, varia
 import QRCode from "qrcode";
 import { usePainel } from "../ctx";
 import Icon from "@/components/Icon";
+import Pinos from "./Pinos";
 import { Confirm, Notice } from "../ui";
 
 // O dono não cria o 3D sozinho: ele pede, e a equipe envia e publica (área da equipe).
@@ -24,6 +25,7 @@ type ModelInfo = {
   model_progress: number;
   model_published: boolean;
   model_error: string;
+  model_pins?: import("@/lib/pinos").Pino[];
   meshyEnabled: boolean;
   warning?: string;
 };
@@ -255,7 +257,8 @@ export default function ModelStudio({ itemId, itemName, image, onChanged, team =
             )}
           </div>
 
-          <DishViewer model={{ glb: info.model_glb_url, usdz: info.model_usdz_url, dims: info.model_dims }} poster={image} alt={itemName} height={280} />
+          <DishViewer model={{ glb: info.model_glb_url, usdz: info.model_usdz_url, dims: info.model_dims, pins: info.model_pins }} poster={image} alt={itemName} height={280} />
+          {team && <Pinos key={info.model_glb_url} model={{ glb: info.model_glb_url }} name={itemName} initial={info.model_pins ?? []} onSave={async (pins) => { setInfo(await api(`/api/painel/items/${itemId}/model`, { method: "PUT", body: { action: "pins", pins } })); onChanged?.(); }} />}
 
           <div className="rounded-2xl bg-cream p-4 text-[14px]">
             <p>

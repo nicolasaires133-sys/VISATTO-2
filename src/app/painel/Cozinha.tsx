@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Icon from "@/components/Icon";
+import { mesaNome } from "@/lib/format";
 import type { Order } from "./ctx";
 
 const mins = (d: string) => Math.max(0, Math.floor((Date.now() - new Date(d).getTime()) / 60000));
@@ -76,7 +77,7 @@ export default function Cozinha({ orders, onMove, onClose }: { orders: Order[]; 
               <article key={o.id} className={`flex flex-col overflow-hidden rounded-2xl bg-[#1b2128] ring-2 ${isNew ? "ring-white" : "ring-transparent"}`}>
                 <div className="flex items-center gap-3 px-4 py-3">
                   <span className="tnum text-[28px] font-extrabold leading-none">#{o.number}</span>
-                  <span className="rounded-full bg-white/10 px-3 py-1 text-[16px] font-bold">{o.channel === "mesa" ? `Mesa ${o.table_label}` : o.pickup ? "Retirada" : "Entrega"}</span>
+                  <span className="rounded-full bg-white/10 px-3 py-1 text-[16px] font-bold">{o.channel === "mesa" ? mesaNome(o) : o.pickup ? "Retirada" : "Entrega"}</span>
                   <span className="flex-1" />
                   <span className={`tnum rounded-full px-3 py-1 text-[16px] font-bold ${tone}`}>{m} min</span>
                 </div>

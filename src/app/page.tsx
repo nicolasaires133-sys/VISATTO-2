@@ -9,6 +9,7 @@ import Hero from "./home/Hero";
 import WordReveal from "./home/WordReveal";
 import ARScene from "./home/ARScene";
 import Gallery from "./home/Gallery";
+import Exemplos from "./home/Exemplos";
 import ScanScene from "./home/ScanScene";
 import Story, { type StoryStep } from "./home/Story";
 import PanelShowcase from "./home/PanelShowcase";
@@ -56,6 +57,7 @@ const groups = [
       ["Mesa montada em um toque", "O cliente diz quantas pessoas são e recebe entrada, pratos, bebidas e sobremesa."],
       ["Sugestões na hora certa", "“Combina com” ao adicionar e antes de enviar o pedido."],
       ["Destaques por horário", "Almoço mostra o executivo; a noite, as pizzas e o vinho."],
+      ["Cardápio na TV", "Os pratos giram em 3D na TV do salão, com o preço e o QR."],
       ["Cartão fidelidade", "Um selo por pedido. O prêmio é você quem escolhe."],
       ["Cupons de desconto", "Para a entrega e a retirada, com validade e limite de usos."],
       ["Avaliações no Google", "Todo cliente recebe o convite depois de comer."],
@@ -65,6 +67,8 @@ const groups = [
     t: "Atender melhor",
     items: [
       ["Pedidos ao vivo com som", "Mesa e entrega na mesma tela, e a comanda sai sozinha na impressora."],
+      ["Reserva de mesa", "O cliente escolhe dia e horário no cardápio. Você confirma pelo WhatsApp."],
+      ["Tablet no balcão", "O cliente pede sozinho, e a tela se limpa para o próximo."],
       ["Acesso para cada função", "Garçom, cozinha e caixa entram por um link próprio. Ninguém usa a sua senha."],
       ["Chamar o garçom", "O chamado chega no painel com o número da mesa."],
       ["Previsão de preparo", "O cliente sabe quando fica pronto e para de perguntar."],
@@ -77,6 +81,7 @@ const groups = [
     items: [
       ["Conta da mesa e Pix", "O dinheiro cai direto na sua conta, sem comissão."],
       ["Lucro de cada prato", "O que destacar, onde subir o preço e o que rever."],
+      ["Reajuste de preços", "Suba ou baixe a categoria inteira de uma vez, com botão de desfazer."],
       ["Cardápio em papel", "A folha A4 sai pronta, com os preços de agora."],
       ["Artes para o Instagram", "Escolha o prato e a imagem sai pronta, com preço e QR."],
       ["QR code de cada mesa", "Pronto para imprimir, com o número já marcado."],
@@ -101,6 +106,7 @@ const faq = [
   { q: "É difícil de aprender?", a: "O painel tem um tour de um minuto no primeiro acesso, um botão Como usar em cada tela e uma página de ajuda com o passo a passo de cada tarefa, com os mesmos nomes dos botões. Dá para aprender sozinho e ensinar a equipe." },
   { q: "Funciona com sobremesa, bebida e porção?", a: "Sim. Pratos, lanches, pizzas, sobremesas, porções e combos ganham 3D. A gente combina com você quais pratos entram no seu cardápio 3D." },
   { q: "E se eu não quiser receber pedidos pelo celular?", a: "Você pode usar só como cardápio com os pratos em 3D. Os pedidos ligam e desligam com um botão, a qualquer hora." },
+  { q: "O cliente pode reservar mesa pelo cardápio?", a: "Sim, e já está incluído nos planos. O cliente escolhe o dia, o horário e quantas pessoas. O pedido chega no painel, você confirma com um toque e avisa pelo WhatsApp. Se não quiser reservas, é só deixar desligado." },
 ];
 
 export default function Home() {
@@ -120,6 +126,8 @@ export default function Home() {
       <ARScene />
 
       <Gallery />
+
+      <Exemplos />
 
       <Prova />
 
@@ -199,7 +207,7 @@ export default function Home() {
                     <>
                       <span className="align-top text-[17px] font-semibold text-white/70">R$ </span>
                       <span className="cine-title text-[60px]">{pl.p}</span>
-                      <span className="text-[15px] text-white/50"> por mês</span>
+                      <span className="text-[15px] text-white/60"> por mês</span>
                     </>
                   ) : (
                     <span className="cine-title text-[40px] leading-[1.5]">Sob consulta</span>
@@ -251,7 +259,7 @@ export default function Home() {
 
       <FinalDish />
 
-      <footer className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 border-t border-white/10 px-5 py-10 text-[14px] text-white/45 md:px-8">
+      <footer className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 border-t border-white/10 px-5 py-10 text-[14px] text-white/60 md:px-8">
         <Logo size={24} className="text-white" />
         <p className="flex flex-wrap gap-x-5 gap-y-1">
           <span>© {new Date().getFullYear()} Visatto</span>

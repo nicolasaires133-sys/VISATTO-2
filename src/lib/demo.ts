@@ -1,6 +1,8 @@
 import bcrypt from "bcryptjs";
 import { getDB, newId } from "@/lib/db";
-import { DEMO_V, demoDims, type DemoModel } from "@/lib/demoModels";
+import { CASAS, type Casa } from "@/lib/demoCasas";
+import { DEMO_V, demoDims, demoFile, type DemoModel } from "@/lib/demoModels";
+import { PINOS } from "@/lib/pinos";
 
 // Cria o restaurante de demonstração "Cantina da Nonna" (usado no botão "Ver demonstração" do site).
 // Em produção ele é criado sozinho na primeira visita ao cardápio de exemplo, com senha aleatória
@@ -87,15 +89,56 @@ const MENU: [string, [string, string, number, number, string[], boolean][]][] = 
 ];
 
 export const DEMO_SLUG = "cantina-da-nonna";
+/** Todos os cardápios de exemplo: cantina, hamburgueria e cafeteria. */
+export const DEMOS = [DEMO_SLUG, ...CASAS.map((c) => c.slug)];
 export const DEMO_EMAIL = "demo@cantinadanonna.com.br";
 
-let checkedOnce = false;
-/** Uma vez por servidor: cria a demonstração se faltar, ou completa a de versões antigas. */
-export async function ensureDemoOnce() {
-  if (checkedOnce) return;
-  checkedOnce = true;
-  await ensureDemo(true).catch(() => (checkedOnce = false));
+const checked = new Map<string, Promise<unknown>>();
+/** Uma vez por servidor: cria a demonstração se faltar, ou completa a de versões antigas. Quem chega junto espera a mesma criação. */
+export async function ensureDemoOnce(slug: string = DEMO_SLUG) {
+  let p = checked.get(slug);
+  if (!p) {
+    const casa = CASAS.find((c) => c.slug === slug);
+    p = (casa ? createCasa(casa) : ensureDemo(true)).catch((e) => { checked.delete(slug); console.error("demonstração", slug, e?.message); });
+    checked.set(slug, p);
+  }
+  await p;
 }
+
+/** Cria um dos outros exemplos. Ninguém entra no painel dele: a senha é aleatória e não fica guardada. */
+async function createCasa(c: Casa) {
+  const db = await getDB();
+  const [has] = await db.query<{ id: string }>(`SELECT id FROM restaurants WHERE slug=$1`, [c.slug]);
+  if (has) return freshModels(db, has.id);
+  const rid = newId(), hash = await bcrypt.hash(Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url"), 10);
+  await db.tx(async (t) => {
+    const made = await t.query(
+      `INSERT INTO restaurants (id, slug, name, email, password_hash, address, primary_color, plan, cover_url, menu_theme, menu_style, surface, loyalty, booking, delivery_fee_cents, min_order_cents, pickup_enabled, wifi_name, wifi_pass)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'demo',$8,$9,$10,$11,$12::jsonb,$13::jsonb,700,3000,TRUE,'Clientes','exemplo2027') ON CONFLICT DO NOTHING RETURNING id`,
+      [rid, c.slug, c.nome, `demo-${c.slug}@visatto.invalid`, hash, c.endereco, c.cor, c.capa, c.tema, c.estilo, c.mesa, JSON.stringify({ on: true, goal: 8, min_cents: 2000, reward: c.premio }), JSON.stringify(RESERVA)]
+    );
+    if (!made.length) return; // outra máquina criou primeiro
+    const ids = new Map<string, string>();
+    let pos = 0;
+    for (const [ci, [cat, icon, pratos]] of c.menu.entries()) {
+      const cid = newId();
+      await t.query(`INSERT INTO categories (id, restaurant_id, name, position, icon) VALUES ($1,$2,$3,$4,$5)`, [cid, rid, cat, ci, icon]);
+      for (const x of pratos) {
+        const id = newId(), dims = x.m ? demoDims(x.m) : null;
+        ids.set(x.n, id);
+        await t.query(
+          `INSERT INTO items (id, restaurant_id, category_id, name, description, price_cents, serves, tags, featured, position, caption, allergens, allergens_known, promote, dayparts, options, promo,
+                              model_status, model_published, model_glb_url, model_usdz_url, model_width_cm, model_dims, model_progress, image, model_pins)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12::jsonb,TRUE,$13,$14::jsonb,$15::jsonb,$16::jsonb,$17,$18,$19,$20,$21,$22::jsonb,$23,$24,$25::jsonb)`,
+          [id, rid, cid, x.n, x.d, Math.round(x.p * 100), x.s ?? 1, JSON.stringify(x.tags ?? []), Boolean(x.top), pos++, x.cap ?? "", JSON.stringify(x.al ?? []), Boolean(x.mais), JSON.stringify(x.hora ?? []), JSON.stringify(x.opt ?? []),
+            JSON.stringify(x.promo ? { price_cents: Math.round(x.promo * 100), days: [], from: "", to: "" } : {}), x.m ? "pronto" : "nenhum", Boolean(x.m), x.m ? demoFile(x.m, "glb") : "", x.m ? demoFile(x.m, "usdz") : "", dims?.w ?? 0, JSON.stringify(dims ?? {}), x.m ? 100 : 0, x.m ? demoFile(x.m, "jpg") : "", JSON.stringify((x.m && PINOS[x.m]) || [])]
+        );
+      }
+    }
+    for (const x of c.menu.flatMap((m) => m[2])) if (x.com?.length) await t.query(`UPDATE items SET pairs=$2::jsonb WHERE id=$1`, [ids.get(x.n), JSON.stringify(x.com.map((n) => ids.get(n)).filter(Boolean))]);
+  });
+}
+const RESERVA = { on: true, max: 10, antes: 2, aviso: "Seguramos a mesa por 15 minutos." };
 
 let running: Promise<{ created: boolean; password: string | null }> | null = null;
 
@@ -117,6 +160,7 @@ async function create(randomPassword: boolean): Promise<{ created: boolean; pass
     await applyOptions(db, exists[0].id);
     await applyExtras(db, exists[0].id);
     await applyModels(db, exists[0].id, true);
+    await freshModels(db, exists[0].id);
     return { created: false, password: null };
   }
 
@@ -150,6 +194,7 @@ async function create(randomPassword: boolean): Promise<{ created: boolean; pass
     }
   }
   await applyModels(db, rid, false);
+  await freshModels(db, rid);
   await applySell(db, rid);
   await applyLoyalty(db, rid);
   await applyOptions(db, rid);
@@ -248,7 +293,9 @@ async function applyModels(db: Awaited<ReturnType<typeof getDB>>, rid: string, o
       [rid, name, `/demo/${file}.glb?v=${DEMO_V}`, `/demo/${file}.usdz?v=${DEMO_V}`, width, JSON.stringify(dims), `/demo/${file}.jpg?v=${DEMO_V}`]
     );
   }
-  // medidas dos modelos refeitos (pizza, lasanha e tiramisù novos)
+}
+/** Arquivo novo do 3D (?v=), medidas e ingredientes marcados, em qualquer exemplo. */
+async function freshModels(db: Awaited<ReturnType<typeof getDB>>, rid: string) {
   for (const [, file] of MODELS) {
     const dims = demoDims(file), width = dims.w;
     // versão nova do arquivo (?v=) para o celular não mostrar o modelo antigo guardado
@@ -257,6 +304,8 @@ async function applyModels(db: Awaited<ReturnType<typeof getDB>>, rid: string, o
         WHERE restaurant_id=$1 AND (model_glb_url=$4 OR model_glb_url LIKE $4 || '?v=%')`,
       [rid, JSON.stringify(dims), width, `/demo/${file}.glb`, `/demo/${file}.glb?v=${DEMO_V}`, `/demo/${file}.usdz?v=${DEMO_V}`, `/demo/${file}.jpg?v=${DEMO_V}`]
     );
+    if (PINOS[file])
+      await db.query(`UPDATE items SET model_pins=$2::jsonb WHERE restaurant_id=$1 AND model_glb_url=$3 AND COALESCE(model_pins,'[]'::jsonb)='[]'::jsonb`, [rid, JSON.stringify(PINOS[file]), `/demo/${file}.glb?v=${DEMO_V}`]);
   }
 }
 
@@ -329,6 +378,7 @@ async function applyExtras(db: Awaited<ReturnType<typeof getDB>>, rid: string) {
   await db.query(`UPDATE items SET description = regexp_replace(description, '\\s*\\d+ cm, ', ' ', 'g') WHERE restaurant_id=$1 AND description ~ '\\d+ cm, '`, [rid]);
   // capa da mesa posta e Wi-Fi do exemplo (a rede e a senha não existem)
   await db.query(`UPDATE restaurants SET cover_url='/demo/capa.jpg' WHERE id=$1 AND COALESCE(cover_url,'')=''`, [rid]);
+  await db.query(`UPDATE restaurants SET booking=$2::jsonb WHERE id=$1 AND COALESCE(booking,'{}'::jsonb)='{}'::jsonb`, [rid, JSON.stringify(RESERVA)]);
   await db.query(`UPDATE restaurants SET wifi_name='Cantina Clientes', wifi_pass='nonna2026' WHERE id=$1 AND COALESCE(wifi_name,'')=''`, [rid]);
   await db.query(`UPDATE items SET description='X-Salada + batata frita crocante + refrigerante no copo.' WHERE restaurant_id=$1 AND name='Combo Burger' AND description LIKE '%refrigerante lata.'`, [rid]);
   // exemplo de prato que o dono preferiu deixar sem foto (só o texto)

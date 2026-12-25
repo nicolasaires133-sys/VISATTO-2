@@ -5,4 +5,4 @@ export const ROLES: Record<RoleId, { name: string; icon: string; text: string }>
   caixa: { name: "Caixa", icon: "card", text: "Cuida de todos os pedidos, inclusive entrega e retirada. Pode recusar e pausar." },
 };
 /** Telas que cada função abre; o resto do painel é só do dono. */
-export const SCREENS: Record<RoleId, string[]> = { cozinha: ["/painel", "/painel/estoque"], garcom: ["/painel"], caixa: ["/painel", "/painel/estoque"] };
+export const SCREENS: Record<RoleId, string[]> = { cozinha: ["/painel", "/painel/estoque"], garcom: ["/painel", "/painel/reservas"], caixa: ["/painel", "/painel/reservas", "/painel/estoque"] };

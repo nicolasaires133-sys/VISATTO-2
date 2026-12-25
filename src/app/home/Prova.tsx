@@ -48,7 +48,7 @@ export default function Prova() {
               <p className="mt-2 text-[16px] leading-relaxed text-white/60">Em 2026, uma universidade americana comparou cardápios. Com realidade aumentada, mais gente quis ir ao restaurante e contar para os outros.</p>
               <Fonte href="https://news.wsu.edu/press-release/2026/02/18/augmented-reality-menus-may-help-restaurants-attract-customers/">Washington State University</Fonte>
             </div>
-            <p className="text-[14px] leading-relaxed text-white/45">São estudos independentes, feitos com outros sistemas. O resultado muda de casa para casa.</p>
+            <p className="text-[14px] leading-relaxed text-white/60">São estudos independentes, feitos com outros sistemas. O resultado muda de casa para casa.</p>
           </div>
         </div>
 

@@ -3,7 +3,7 @@ import { getDB } from "@/lib/db";
 import { owner, ok, fail } from "@/lib/http";
 import { storeImage } from "@/lib/images";
 import { itemFields } from "../fields";
-import { deleteFile } from "@/lib/storage";
+import { deleteIfUnused } from "@/lib/storage";
 
 export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const r = await owner();
@@ -50,8 +50,8 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
      JSON.stringify(f.allergens), f.allergens_known, JSON.stringify(f.pairs.filter((x) => x !== id)), f.promote,
      f.substitute_id === id ? "" : f.substitute_id, JSON.stringify(f.dayparts), f.cost_cents]
   );
-  await db.query(`UPDATE items SET options=$3::jsonb, promo=$4::jsonb, caption=$5, photo_mode=$6 WHERE id=$1 AND restaurant_id=$2`, [id, r.id, JSON.stringify(f.options), JSON.stringify(f.promo ?? {}), f.caption, f.photo_mode]);
-  if (prev.image && prev.image !== f.image) await deleteFile(prev.image);
+  await db.query(`UPDATE items SET options=$3::jsonb, promo=$4::jsonb, caption=$5, photo_mode=$6, week_days=$7::jsonb WHERE id=$1 AND restaurant_id=$2`, [id, r.id, JSON.stringify(f.options), JSON.stringify(f.promo ?? {}), f.caption, f.photo_mode, JSON.stringify(f.week_days)]);
+  if (prev.image && prev.image !== f.image) await deleteIfUnused(prev.image);
   return ok({ ok: true });
 }
 
@@ -64,6 +64,6 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
     `DELETE FROM items WHERE id=$1 AND restaurant_id=$2 RETURNING image, model_glb_url, model_usdz_url, model_src_url`,
     [id, r.id]
   );
-  if (row) await Promise.all([deleteFile(row.image), deleteFile(row.model_glb_url), deleteFile(row.model_usdz_url), deleteFile(row.model_src_url)]);
+  if (row) await Promise.all([deleteIfUnused(row.image), deleteIfUnused(row.model_glb_url), deleteIfUnused(row.model_usdz_url), deleteIfUnused(row.model_src_url)]);
   return ok({ ok: true });
 }

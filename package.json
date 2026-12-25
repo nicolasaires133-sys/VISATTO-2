@@ -1,6 +1,6 @@
 {
   "name": "visatto",
-  "version": "0.41.0",
+  "version": "0.42.0",
   "engines": {
     "node": "22.x"
   },
@@ -16,6 +16,7 @@
     "@fontsource-variable/anybody": "^5.3.0",
     "@fontsource-variable/gabarito": "^5.3.0",
     "@fontsource-variable/instrument-sans": "^5.3.0",
+    "@fontsource-variable/newsreader": "^5.3.1",
     "@fontsource-variable/onest": "^5.3.1",
     "@fontsource-variable/schibsted-grotesk": "^5.3.0",
     "@gltf-transform/core": "^4.5.1",

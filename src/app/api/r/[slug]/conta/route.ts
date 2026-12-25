@@ -6,7 +6,7 @@ import { restaurantBySlug } from "@/lib/menu";
 import { allow, clientIp } from "@/lib/limit";
 import { cityFrom, pixPayload } from "@/lib/pix";
 import { brl } from "@/lib/format";
-import { DEMO_SLUG } from "@/lib/demo";
+import { DEMOS } from "@/lib/demo";
 
 // No cardápio de exemplo o Pix é só demonstração: a chave "zerada" não existe em banco nenhum
 const DEMO_KEY = "00000000-0000-0000-0000-000000000000";
@@ -49,8 +49,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string }>
     items,
     subtotal_cents: subtotal,
     service_pct: Math.min(20, Math.max(0, Number(r.service_pct ?? 10))),
-    pix: Boolean(r.pix_key) || slug === DEMO_SLUG,
-    demo: slug === DEMO_SLUG && !r.pix_key,
+    pix: Boolean(r.pix_key) || DEMOS.includes(slug),
+    demo: DEMOS.includes(slug) && !r.pix_key,
     pending: pending ?? null,
     restaurant: { name: r.name, primary_color: r.primary_color, google_review_url: r.google_review_url || "" },
   });
@@ -73,7 +73,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
 
   // Pix: só gera o código (com o valor já preenchido); a equipe é avisada quando a pessoa diz que pagou
   if (method === "pix") {
-    const key = r.pix_key || (slug === DEMO_SLUG ? DEMO_KEY : "");
+    const key = r.pix_key || (DEMOS.includes(slug) ? DEMO_KEY : "");
     if (!key) return fail("Este restaurante ainda não recebe Pix pela mesa. Chame um atendente.");
     const code = pixPayload({ key, name: r.pix_name || r.name, city: r.pix_city || cityFrom(r.address || ""), amountCents: amount, txid: `MESA${table}` });
     return ok({ code, amount_cents: amount });

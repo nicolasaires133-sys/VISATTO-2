@@ -4,6 +4,10 @@ import { planState } from "./plans";
 import { isLocked } from "./empresa";
 import type { Category, MenuItem } from "./format";
 import { normalizeOptions, normalizePromo } from "./options";
+import { lerDias, servidoHoje } from "./dias";
+import { lerPinos } from "./pinos";
+import { lerSuperficie } from "./superficie";
+import { lerReserva } from "./reservas";
 
 export async function loadMenu(restaurantId: string, opts: { withImages?: boolean; raw?: boolean } = {}) {
   const db = await getDB();
@@ -16,7 +20,7 @@ export async function loadMenu(restaurantId: string, opts: { withImages?: boolea
             serves, tags, available, featured, position,
             model_status, model_glb_url, model_usdz_url, model_width_cm, model_dims, model_progress,
             model_published, model_error, allergens, allergens_known, pairs, promote, substitute_id, dayparts,
-            cost_cents, translations, options, promo, caption, photo_mode, stock
+            cost_cents, translations, options, promo, caption, photo_mode, stock, week_days, model_pins
        FROM items WHERE restaurant_id = $1 ORDER BY position, name`,
     [restaurantId]
   );
@@ -43,6 +47,11 @@ export async function loadMenu(restaurantId: string, opts: { withImages?: boolea
     if (i.substitute_id && !ids.has(i.substitute_id)) i.substitute_id = "";
     i.options = normalizeOptions(i.options);
     i.promo = normalizePromo(i.promo);
+    i.week_days = lerDias(i.week_days);
+    i.model_pins = lerPinos(i.model_pins);
+    // prato de dia certo (ex.: feijoada aos sábados): fora do dia, o cliente vê quando tem
+    i.off_day = !servidoHoje(i.week_days);
+    if (!opts.raw && i.off_day) i.available = false;
     // acabou a quantidade de hoje: esgotado para o cliente (o painel usa "raw" para não confundir com o botão do dono)
     if (!opts.raw && i.stock != null && i.stock <= 0) i.available = false;
   }
@@ -57,7 +66,7 @@ export async function restaurantBySlug(slug: string) {
             delivery_fee_cents, min_order_cents, ai_name, ai_tone, ai_instructions, accepting_orders, pix_key,
             google_review_url, languages, ai_preset, service_pct, loyalty, hours,
             logo_url, cover_url, pickup_enabled, pickup_eta, delivery_eta, delivery_mode, delivery_zones,
-            free_delivery_cents, pix_name, pix_city, pay_methods, menu_theme, plan, trial_ends_at, paid_until
+            free_delivery_cents, pix_name, pix_city, pay_methods, menu_theme, surface, menu_style, booking, plan, trial_ends_at, paid_until
        FROM restaurants WHERE slug = $1`,
     [slug]
   );
@@ -160,8 +169,10 @@ export function publicItems(items: MenuItem[], bought?: Map<string, string[]>, p
       options: i.options ?? [],
       promo: i.promo ?? null,
       popular: popular?.has(i.id) ?? false,
+      week_days: i.week_days ?? [],
+      off_day: Boolean(i.off_day),
       // as medidas (cm) ficam só no painel: o cliente vê o prato em tamanho real, sem números
-      model: has3d ? { glb: i.model_glb_url, usdz: i.model_usdz_url || "", dims: null } : null,
+      model: has3d ? { glb: i.model_glb_url, usdz: i.model_usdz_url || "", dims: null, pins: i.model_pins ?? [] } : null,
     };
   });
 }
@@ -185,6 +196,9 @@ export async function publicMenu(slug: string) {
   pub.hours = readHours(pub.hours);
   pub.delivery_zones = readZones(pub.delivery_zones);
   pub.delivery_mode = readMode(pub.delivery_mode);
+  pub.surface = lerSuperficie(pub.surface);
+  const bk = lerReserva(pub.booking);
+  pub.booking = pub.accepting_orders === false && (await isLocked(r)) ? { ...bk, on: false } : bk;
   pub.pay_methods = offeredPayMethods(pub.pay_methods, pub.pix_key);
   // a chave Pix pode ser o CPF do dono: só vai para quem fez um pedido com Pix, nunca no cardápio aberto
   delete pub.pix_key;

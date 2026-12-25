@@ -49,6 +49,8 @@ export type PainelState = {
   /** pedidos e chamados das mesas, atualizados sozinhos em qualquer tela do painel */
   orders: Order[] | null;
   calls: Call[];
+  /** reservas de mesa esperando resposta */
+  bookings: number;
   offline: boolean;
   refreshOrders: () => Promise<void>;
   setOrders: React.Dispatch<React.SetStateAction<Order[] | null>>;

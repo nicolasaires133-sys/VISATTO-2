@@ -49,7 +49,15 @@ export async function GET() {
   return ok({
     orders: orders.map((o) => ({ ...(role === "cozinha" ? kitchenView(o) : role === "garcom" ? { ...o, customer_phone: "" } : o), items: (byOrder.get(o.id) ?? []).map((i) => (role === "cozinha" ? { ...i, price_cents: 0 } : i)), reward: rewards.get(o.customer_phone) ? l.reward : "" })),
     calls,
+    bookings: await novasReservas(db, r.id, role),
   });
+}
+
+/** Reservas esperando resposta, para o aviso no menu. */
+async function novasReservas(db: Awaited<ReturnType<typeof getDB>>, rid: string, role: string) {
+  if (role === "cozinha") return 0;
+  const [x] = await db.query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM bookings WHERE restaurant_id=$1 AND status='pedida' AND day >= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date`, [rid]);
+  return x?.n ?? 0;
 }
 
 /** A cozinha não precisa de telefone, endereço nem valores: esses dados nem saem do servidor. */

@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import { api } from "@/lib/client";
 import Icon from "@/components/Icon";
-import { brl, PAYMENT_LABEL, STATUS_LABEL } from "@/lib/format";
+import { brl, mesaNome, PAYMENT_LABEL, STATUS_LABEL } from "@/lib/format";
 import { usePainel, type Call, type Order } from "./ctx";
 import Cozinha from "./Cozinha";
 import { Dialog } from "./ui";
@@ -21,7 +21,7 @@ const NEXT: Record<string, Record<Kind, string> & { label: Record<Kind, string> 
 };
 /** Mesa, entrega ou retirada no balcão. */
 const kindOf = (o: Order): Kind => (o.channel === "mesa" ? "mesa" : o.pickup ? "retirada" : "delivery");
-const whereLabel = (o: Order) => (o.channel === "mesa" ? `Mesa ${o.table_label}` : o.pickup ? "Retirada" : "Entrega");
+const whereLabel = (o: Order) => (o.channel === "mesa" ? mesaNome(o) : o.pickup ? "Retirada" : "Entrega");
 
 const COLS = [
   { key: "novo", title: "Novos", match: ["novo"], empty: "Nenhum pedido novo" },
@@ -267,7 +267,7 @@ export default function Pedidos() {
             {done.map((o) => (
               <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[14px]">
                 <span>
-                  <b className="tnum">#{o.number}</b> · {o.channel === "mesa" ? `Mesa ${o.table_label}` : `${o.customer_name}${o.pickup ? " (retirada)" : ""}`} · {plural(o.items.reduce((s, i) => s + i.qty, 0), "item", "itens")}
+                  <b className="tnum">#{o.number}</b> · {o.channel === "mesa" ? mesaNome(o) : `${o.customer_name}${o.pickup ? " (retirada)" : ""}`} · {plural(o.items.reduce((s, i) => s + i.qty, 0), "item", "itens")}
                 </span>
                 <span className={`tnum ${o.status === "cancelado" ? "font-semibold text-red-700" : "text-black/60"}`}>
                   {o.status === "cancelado" ? "Recusado" : STATUS_LABEL[o.status]}{role !== "cozinha" ? ` · ${brl(o.total_cents)}` : ""}
@@ -473,7 +473,7 @@ function Ticket({ o, name, kitchen = false }: { o: Order; name: string; kitchen?
     <div className="print-ticket">
       <p style={{ fontSize: 13 }}>{name}</p>
       <p style={{ fontSize: 30, fontWeight: 800, margin: "4px 0" }}>
-        #{o.number} · {o.channel === "mesa" ? `MESA ${o.table_label}` : o.pickup ? "RETIRADA" : "ENTREGA"}
+        #{o.number} · {o.channel === "mesa" ? mesaNome(o).toUpperCase() : o.pickup ? "RETIRADA" : "ENTREGA"}
       </p>
       <p style={{ fontSize: 13 }}>{new Date(o.created_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</p>
       <hr />
@@ -517,7 +517,7 @@ function RefuseDialog({ o, onCancel, onConfirm }: { o: Order; onCancel: () => vo
       <div ref={box} tabIndex={-1} role="alertdialog" aria-modal="true" aria-label="Recusar pedido" onClick={(e) => e.stopPropagation()} className="animate-sheet w-full max-w-sm rounded-t-3xl bg-white p-6 outline-none sm:rounded-3xl">
         <h3 className="text-[21px] font-extrabold">Recusar o pedido #{o.number}?</h3>
         <p className="mt-2 text-[14.5px] text-black/65">
-          {o.channel === "mesa" ? `A mesa ${o.table_label}` : o.customer_name || "O cliente"} vai ver na tela que o restaurante não pôde aceitar o pedido.
+          {o.channel === "mesa" ? mesaNome(o) : o.customer_name || "O cliente"} vai ver na tela que o restaurante não pôde aceitar o pedido.
         </p>
         <div className="mt-5 flex gap-2">
           <button className="btn-ghost h-12 flex-1" onClick={onCancel}>Manter pedido</button>

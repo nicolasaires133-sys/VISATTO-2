@@ -20,6 +20,10 @@ import { allergenLabel, categoryKind, daypartAt, hourIn, suggest, tr, type Kind,
 import { makeT, type T } from "./i18n";
 
 import { MontarSheet, Ouvir, WifiSheet } from "./Extras";
+import { CartaoReserva, ReservarSheet, useReserva } from "./Reservar";
+import { nomesDosDias } from "@/lib/dias";
+import { SUPERFICIES } from "@/lib/superficie";
+import Totem from "./Totem";
 const DishViewer = dynamic(() => import("@/components/DishViewer"), { ssr: false });
 const Waiter = dynamic(() => import("./Waiter"), { ssr: false });
 
@@ -65,9 +69,9 @@ function flyToBag(from: Element | null, color: string) {
   setTimeout(() => dot.remove(), 900);
 }
 
-export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = false, wifi = null, initial }: { slug: string; mesa: string; modo: string; prato?: string; equipe?: boolean; wifi?: { name: string; pass: string } | null; initial: MenuData }) {
+export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = false, totem = false, wifi = null, initial }: { slug: string; mesa: string; modo: string; prato?: string; equipe?: boolean; totem?: boolean; wifi?: { name: string; pass: string } | null; initial: MenuData }) {
   // pedido lançado pela equipe: sacola e histórico separados por mesa, sem misturar com outro cliente
-  const K = equipe ? `${slug}:equipe:${mesa}` : slug;
+  const K = equipe ? `${slug}:equipe:${mesa}` : totem ? `${slug}:totem` : slug;
   const [big, setBig] = useBigText();
   const router = useRouter();
   const [data, setData] = useState<MenuData>(initial);
@@ -92,6 +96,9 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
   const [callOpen, setCallOpen] = useState(false);
   const [buildOpen, setBuildOpen] = useState(false);
   const [wifiOpen, setWifiOpen] = useState(false);
+  const [bookOpen, setBookOpen] = useState(false);
+  const booking = useReserva(slug);
+  const [totemOrder, setTotemOrder] = useState<number | null>(null);
   const [chat, setChat] = useState<ChatEntry[]>([]);
   const [sessionId, setSessionId] = useState("");
   const [toast, setToast] = useState("");
@@ -344,10 +351,10 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
     ...(featured.length ? [{ id: "destaques", name: t("featuredTab"), icon: "star" }] : []),
     ...groups.map((g) => ({ id: g.id, name: g.name, icon: CAT_ICON[g.icon] ?? "bowl" })),
   ];
-  const canCall = r.dine_in_enabled && channel === "mesa";
+  const canCall = r.dine_in_enabled && channel === "mesa" && !totem;
 
   return (
-    <main className="mx-auto min-h-dvh max-w-2xl bg-white pb-32 sm:my-0" style={{ ["--color-brand" as any]: color, ["--accent-light" as any]: color, ["--accent-dark" as any]: readableOnDark(color) }}>
+    <main data-estilo={r.menu_style || "moderno"} className="mx-auto min-h-dvh max-w-2xl bg-white pb-32 sm:my-0" style={{ ["--color-brand" as any]: color, ["--accent-light" as any]: color, ["--accent-dark" as any]: readableOnDark(color) }}>
       {equipe && (
         <p className="flex items-center justify-between gap-3 bg-[#172033] px-4 py-2.5 fs-14 font-semibold text-white">
           <span>Pedido lançado pela equipe · Mesa {mesa}</span>
@@ -358,7 +365,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
         {/* capa: a foto da loja; sem foto, um mosaico com os pratos da casa */}
         <div className="relative h-[168px] overflow-hidden bg-ink">
           {r.cover_url ? (
-            <img src={r.cover_url} alt="" className="h-full w-full object-cover" />
+            <img src={mini(r.cover_url)} alt="" fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
           ) : (
             <div className="grid h-full grid-cols-3" aria-hidden>
               {heroItems.map((i) => (
@@ -470,6 +477,20 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
               </p>
               {card && <div className="[&_span]:h-6 [&_span]:w-6 [&>div]:mt-2"><Stamps n={card.stamps} goal={card.goal} color={color} /></div>}
             </div>
+          )}
+
+          {booking.mine && !equipe && !totem && (
+            <CartaoReserva mine={booking.mine} lang={lang} t={t} onHide={() => booking.set(null)} onCancel={() => api(`/api/r/${slug}/reservas`, { body: { cancelar: booking.mine!.id } }).then(() => booking.set({ ...booking.mine!, status: "cancelada" })).catch((e) => flash(e.message))} />
+          )}
+          {r.booking?.on && !fromQr && !equipe && !totem && !(booking.mine && ["pedida", "confirmada"].includes(booking.mine.status)) && (
+            <button type="button" onClick={() => setBookOpen(true)} className="flex w-full items-center gap-3 rounded-2xl bg-white p-3.5 text-left ring-1 ring-black/[0.08] transition active:scale-[0.99] hover:bg-black/[0.02]">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-black/[0.05]" style={{ color: "var(--accent-ink)" }}><Icon name="clock" size={20} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block fs-15 font-bold">{t("bkCta")}</span>
+                <span className="block fs-13.5 text-black/60">{t("bkCtaSub")}</span>
+              </span>
+              <Icon name="right" size={18} className="text-black/40" />
+            </button>
           )}
 
           {!paused && !equipe && items.filter((i) => i.available).length >= 8 && (
@@ -743,6 +764,24 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
           onAdd={(list) => { list.forEach((l) => addToCart(l.item.id, l.qty, "", false, true)); setBuildOpen(false); setCartOpen(true); flash(t("buildDone")); }}
         />
       )}
+      {bookOpen && (
+        <ReservarSheet slug={slug} r={r} lang={lang} t={t} color={color} onClose={() => setBookOpen(false)} onDone={(m) => { booking.set(m); setBookOpen(false); flash(t("bkSent")); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
+      )}
+      {totem && (
+        <Totem
+          t={t}
+          color={color}
+          name={r.name}
+          cover={r.cover_url}
+          order={totemOrder}
+          onReset={() => {
+            setCart([]); setDetail(null); setEditLine(null); setCartOpen(false); setBuildOpen(false); setCallOpen(false); setSearching(false); setQuery(""); setDiet(""); setBig(false); setTotemOrder(null); setLastOrder(null); setFavs([]); setHist({}); setCard(null); setLangState("pt");
+            // o próximo cliente não pode ver nome, telefone nem pedidos de quem usou antes
+            for (const k of ["gia:customer", "gia:addr", "gia:lang", `gia:${K}:cart`, `gia:${K}:last`, `gia:${K}:hist`, `gia:${K}:fav`, `gia:${K}:round`]) try { localStorage.removeItem(k); } catch {}
+            window.scrollTo({ top: 0 });
+          }}
+        />
+      )}
       {wifiOpen && wifi && <WifiSheet name={wifi.name} pass={wifi.pass} t={t} onClose={() => setWifiOpen(false)} />}
 
       {toast && (
@@ -763,6 +802,18 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
           sub={byId.get((byId.get(detail.id) ?? detail).substitute_id ?? "")}
           goesWith={suggestFor([detail.id], 3, cart.map((l) => l.itemId))}
           onTrack={(type) => track(type, detail.id)}
+          surface={r.surface}
+          kind={kindOf((byId.get(detail.id) ?? detail).category_id)}
+          onPhoto={async (el) => {
+            try {
+              const fundo = r.surface && r.surface !== "lisa" ? (SUPERFICIES.find((s) => s.id === r.surface)!.fundo.match(/#[0-9a-f]{6}/gi) as string[]) : ["#fbf6ee", "#efe6d9", "#cdbfac"];
+              const b = await (await import("@/components/DishViewer")).cena3d()!.foto(el, { nome: name(detail), preco: brl(basePrice(byId.get(detail.id) ?? detail)), casa: r.name, cor: color, fundo });
+              const file = new File([b], `${norm(name(detail)).replace(/[^a-z0-9]+/g, "-")}.jpg`, { type: "image/jpeg" });
+              if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], text: `${name(detail)} · ${r.name}\n${window.location.origin}/r/${slug}?prato=${detail.id}` });
+              else { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+            } catch (e: any) { if (e?.name !== "AbortError") flash(t("photoFail")); }
+          }}
+          totem={totem}
           arItems={arList(byId.get(detail.id) ?? detail)}
           onArAdd={(id) => addToCart(id, 1, "", false, id !== detail.id)}
           onArExit={(id) => { const x = byId.get(id); if (x && id !== detail.id) { setEditLine(null); setDetail(x); } }}
@@ -865,6 +916,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
           channel={channel}
           setChannel={setChannel}
           fromQr={fromQr}
+          totem={totem}
           table={table}
           setTable={setTable}
           subtotal={subtotal}
@@ -878,6 +930,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
             for (const l of lines) h[l.itemId] = (h[l.itemId] ?? 0) + 1;
             save(`gia:${K}:hist`, h);
             if (equipe) return router.push("/painel");
+            if (totem) { setCartOpen(false); setTotemOrder(number); return; }
             router.push(`/r/${slug}/pedido/${id}`);
           }}
         />
@@ -900,7 +953,7 @@ function Row({ item: i, lang, t, sub, color, qty, paused, onOpen, onOpenSub, onA
             {description && <span className="mt-1 line-clamp-2 block fs-14 leading-snug text-black/60">{description}</span>}
             <span className="mt-2 flex flex-wrap items-center gap-1.5">
               <PriceTag item={i} color={color} t={t} />
-              {!i.available && <Pill tone="warn">{t("soldOut")}</Pill>}
+              {!i.available && <Pill tone="warn">{i.off_day ? t("onlyDays", { d: nomesDosDias(i.week_days ?? [], lang) }) : t("soldOut")}</Pill>}
               {i.left != null && <Pill tone="warn">{i.left === 1 ? t("lastOne") : t("fewLeft", { n: i.left })}</Pill>}
               {i.available && promoActive(i.promo ?? null, i.price_cents) && <PromoPill item={i} t={t} />}
               {i.available && i.popular && <PopularPill t={t} />}
@@ -967,6 +1020,10 @@ function ItemSheet({
   onAdd,
   onAddPair,
   onTrack,
+  surface,
+  kind,
+  onPhoto,
+  totem,
   arItems,
   onArAdd,
   onArExit,
@@ -987,6 +1044,10 @@ function ItemSheet({
   onAdd: (qty: number, notes: string, opts?: Picks) => void;
   onAddPair: (id: string) => void;
   onTrack: (type: "view3d" | "ar") => void;
+  surface?: PublicRestaurant["surface"];
+  kind: Kind;
+  onPhoto: (el: HTMLElement) => Promise<void>;
+  totem?: boolean;
   arItems?: { id: string; name: string; price_cents: number; glb: string; image?: string; canAdd: boolean }[];
   onArAdd: (id: string) => void;
   onArExit: (id: string) => void;
@@ -1021,6 +1082,14 @@ function ItemSheet({
     }
     onAdd(qty, notes.trim(), priced.ok ? priced.picks : {});
   }
+  const [shooting, setShooting] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
+  // recados rápidos para a cozinha, conforme o tipo do prato
+  const meat = /hamb|burg|\bx-|bife|picanha|\bfil[eé] |ancho|steak/i.test(`${item.name} ${item.description}`) && !/pizza|lasanha/i.test(item.name);
+  const askPoint = meat && !groups.some((g) => /ponto/i.test(g.name));
+  const quick = (kind === "bebida" ? ["n_gelo", "n_acucar"] : kind === "sobremesa" ? ["n_talher", "n_dividir"] : [...(askPoint ? ["n_mal", "n_ponto", "n_bem"] : []), "n_cebola", ...(meat ? ["n_salada"] : ["n_sal"]), "n_molho", ...(meat ? [] : ["n_picante", "n_dividir"])]) as ("n_gelo" | "n_acucar")[];
+  const parts = notes.split(",").map((x) => x.trim()).filter(Boolean);
+  const tapNote = (s: string) => setNotes(parts.some((x) => x.toLowerCase() === s.toLowerCase()) ? parts.filter((x) => x.toLowerCase() !== s.toLowerCase()).join(", ") : [...parts, s].join(", ").slice(0, 200));
   const [view, setView] = useState<"3d" | "foto">(item.model ? "3d" : "foto");
   const [added, setAdded] = useState<string[]>([]);
   // a lista fica parada enquanto a folha está aberta (o item adicionado vira "no pedido", não some)
@@ -1032,8 +1101,10 @@ function ItemSheet({
       <div className="overflow-y-auto">
         <div className="relative">
           {item.model && view === "3d" ? (
-            <div className="p-3 pb-0">
+            <div ref={stage} className="p-3 pb-0">
               <DishViewer
+                surface={surface}
+                showArButton={!totem}
                 model={item.model}
                 poster={item.image || undefined}
                 alt={name}
@@ -1045,7 +1116,7 @@ function ItemSheet({
                 arId={item.id}
                 onArAdd={onArAdd}
                 onArExit={onArExit}
-                arText={{ searching: t("arSearching"), hint: t("arHint"), drag: t("arDrag"), add: t("arAdd"), added: t("arAdded"), others: t("arOthers"), loading: t("arLoading"), top: t("viewTop"), side: t("viewSide"), close: t("viewClose") }}
+                arText={{ searching: t("arSearching"), hint: t("arHint"), drag: t("arDrag"), add: t("arAdd"), added: t("arAdded"), others: t("arOthers"), loading: t("arLoading"), top: t("viewTop"), side: t("viewSide"), close: t("viewClose"), inside: t("inside") }}
                 arTitle={name}
                 arSubtitle={brl(basePrice(item))}
                 arAction={!paused && item.available && !hasRequired(groups) ? t("addToOrder") : undefined}
@@ -1098,6 +1169,11 @@ function ItemSheet({
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
               <Pill>{t("servesLong", { n: item.serves, p: item.serves === 1 ? t("person") : t("people") })}</Pill>
               {item.tags.map((tag) => <TagPill key={tag} tag={tag} />)}
+              {item.model && view === "3d" && !totem && (
+                <button type="button" disabled={shooting} onClick={async () => { const el = stage.current?.querySelector<HTMLElement>("model-viewer"); if (!el) return; setShooting(true); await onPhoto(el); setShooting(false); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-black/[0.06] px-3 fs-13 font-semibold text-black/75 disabled:opacity-50">
+                  <Icon name="image" size={15} stroke={2} /> {t("sendPhoto")}
+                </button>
+              )}
               <Ouvir lang={lang} t={t} text={[name, item.caption, description, brl(basePrice(item)), allergens.length ? t("contains", { list: allergens.map((a) => allergenLabel(a, lang)).join(", ") }) : ""].filter(Boolean).join(". ")} />
             </div>
           </div>
@@ -1165,6 +1241,12 @@ function ItemSheet({
           {item.available && !paused && (
             <div>
               <label className="label" htmlFor="obs">{t("notesQ")}</label>
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {quick.map((k) => {
+                  const s = t(k), on = parts.some((x) => x.toLowerCase() === s.toLowerCase());
+                  return <button key={k} type="button" aria-pressed={on} onClick={() => tapNote(s)} className={`min-h-9 rounded-full px-3 fs-13.5 font-semibold transition-colors ${on ? "bg-ink text-white" : "bg-black/[0.06] text-black/75"}`}>{s}</button>;
+                })}
+              </div>
               <input id="obs" className="input" value={notes} maxLength={200} onChange={(e) => setNotes(e.target.value)} placeholder={t("notesPh")} />
             </div>
           )}
@@ -1199,7 +1281,7 @@ function ItemSheet({
             </button>
           </>
         ) : (
-          <p className="flex-1 py-2 text-center font-semibold text-black/60">{t("soldOutToday")}</p>
+          <p className="flex-1 py-2 text-center font-semibold text-black/60">{item.off_day ? t("onlyDaysLong", { d: nomesDosDias(item.week_days ?? [], lang) }) : t("soldOutToday")}</p>
         )}
       </div>
     </Sheet>
@@ -1268,6 +1350,7 @@ function CartSheet(props: {
   channel: "mesa" | "delivery";
   setChannel: (c: "mesa" | "delivery") => void;
   fromQr?: boolean;
+  totem?: boolean;
   table: string;
   setTable: (t: string) => void;
   subtotal: number;
@@ -1357,6 +1440,7 @@ function CartSheet(props: {
     e.preventDefault();
     if (busy) return;
     setErr(null);
+    if (props.totem && f.name.trim().length < 2) return setErr({ msg: t("needName") });
     if (isRemote) {
       if (!f.name.trim()) return setErr({ msg: t("needName") });
       if (f.phone.replace(/\D/g, "").length < 10) return setErr({ msg: t("needPhone") });
@@ -1395,7 +1479,7 @@ function CartSheet(props: {
     const prev = store<{ key: string; sig: string } | null>(pendKey, null);
     const clientKey = prev && prev.sig === sig ? prev.key : crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     save(pendKey, { key: clientKey, sig });
-    if (isRemote || f.phone.trim()) save("gia:customer", f);
+    if (!props.totem && (isRemote || f.phone.trim())) save("gia:customer", f);
     if (isRemote && !pickup) save("gia:addr", readAddress(addr));
     setBusy("sending");
     for (let attempt = 0; ; attempt++) {
@@ -1475,7 +1559,12 @@ function CartSheet(props: {
 
           {channel === "mesa" ? (
             <div className="space-y-3">
-              {props.fromQr && table && !editTable ? (
+              {props.totem ? (
+                <div>
+                  <label className="label" htmlFor="tt-nome">{t("totemName")}</label>
+                  <input id="tt-nome" className="input h-14 text-xl font-bold" required maxLength={40} autoComplete="off" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+                </div>
+              ) : props.fromQr && table && !editTable ? (
                 <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#efefeb] px-4 py-3">
                   <span className="flex items-center gap-2 fs-16 font-bold"><Icon name="table" size={19} /> {t("orderForTable", { n: table })}</span>
                   <button type="button" onClick={() => setEditTable(true)} className="fs-13.5 font-semibold underline underline-offset-2">{t("changeTable")}</button>

@@ -104,6 +104,14 @@ export async function deleteFile(url: string | null | undefined) {
   } catch {}
 }
 
+/** Apaga só se nenhum prato usa mais o arquivo (um prato duplicado divide a foto e o 3D com o original). */
+export async function deleteIfUnused(url: string | null | undefined) {
+  if (!url) return;
+  const { getDB } = await import("./db");
+  const [x] = await (await getDB()).query(`SELECT 1 FROM items WHERE $1 IN (image, model_glb_url, model_usdz_url, model_src_url) LIMIT 1`, [url]);
+  if (!x) await deleteFile(url);
+}
+
 /** Garante que uma URL recebida do navegador é de um arquivo nosso. */
 export function isOwnFileUrl(url: string) {
   if (url.startsWith(LOCAL_PREFIX)) return true;

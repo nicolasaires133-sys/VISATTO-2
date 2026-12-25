@@ -1,6 +1,6 @@
 import { getDB } from "./db";
 import { prepareModel, type PrepareOptions } from "./model3d";
-import { putFile, readFile, deleteFile } from "./storage";
+import { putFile, readFile, deleteIfUnused } from "./storage";
 import { getMeshyTask } from "./meshy";
 
 type ItemModelRow = {
@@ -47,13 +47,13 @@ export async function processAndStore(
   const oldUsdz = row.model_usdz_url;
   await db.query(
     `UPDATE items SET model_status='revisar', model_glb_url=$2, model_usdz_url='', model_src_url=$3, model_width_cm=$4,
-            model_dims=$5::jsonb, model_error='', model_progress=100, model_published=FALSE, model_updated_at=NOW()
+            model_dims=$5::jsonb, model_error='', model_progress=100, model_published=FALSE, model_pins='[]'::jsonb, model_updated_at=NOW()
       WHERE id=$1`,
     [row.id, glbUrl, srcUrl, widthCm ?? Math.max(dims.w, dims.d), JSON.stringify(dims)]
   );
-  if (oldGlb && oldGlb !== glbUrl && oldGlb !== srcUrl) await deleteFile(oldGlb);
-  if (oldUsdz) await deleteFile(oldUsdz);
-  if (row.model_src_url && row.model_src_url !== srcUrl) await deleteFile(row.model_src_url);
+  if (oldGlb && oldGlb !== glbUrl && oldGlb !== srcUrl) await deleteIfUnused(oldGlb);
+  if (oldUsdz) await deleteIfUnused(oldUsdz);
+  if (row.model_src_url && row.model_src_url !== srcUrl) await deleteIfUnused(row.model_src_url);
   return { glbUrl, dims };
 }
 

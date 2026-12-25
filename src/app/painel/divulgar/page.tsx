@@ -131,6 +131,13 @@ export default function Divulgar() {
               <button type="button" disabled={busy || !it} onClick={() => out(false)} className="btn-primary h-12 flex-1"><Icon name="download" size={18} /> Baixar imagem</button>
               {canShare && <button type="button" disabled={busy || !it} onClick={() => out(true)} className="btn-dark h-12 px-4"><Icon name="share" size={18} /> Compartilhar</button>}
             </div>
+            {it?.model_status === "pronto" && it.model_published && (
+              <div className="mt-4 rounded-2xl bg-cream p-4">
+                <p className="text-[15px] font-bold">Este prato em 3D no seu site</p>
+                <p className="mt-0.5 text-[13.5px] text-black/60">Copie o código e mande para quem cuida do seu site. O prato gira na página, com o preço e o botão para ver na mesa.</p>
+                <button type="button" className="btn-dark mt-3 h-11 w-full" onClick={async () => { try { await navigator.clipboard.writeText(`<iframe src="${window.location.origin}/r/${r.slug}/incorporar/${it.id}" title="${it.name.replace(/["<>]/g, "")} em 3D" width="100%" height="460" style="border:0;border-radius:20px;max-width:480px" loading="lazy"></iframe>`); toast("Código copiado"); } catch { setErr("Não deu para copiar neste navegador."); } }}><Icon name="copy" size={17} /> Copiar código do 3D</button>
+              </div>
+            )}
             <p className="mt-2 text-[13px] text-black/60">No Instagram, ponha também o link do cardápio na bio: no feed, o QR só funciona para quem vê em outra tela.</p>
           </div>
         </div>
