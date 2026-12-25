@@ -48,7 +48,7 @@ export function MontarSheet({ items, categories, lang, t, color, onClose, onOpen
                 <button type="button" onClick={() => onOpen(l.item)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                   <Thumb item={l.item} className="h-14 w-14 shrink-0 rounded-xl" />
                   <span className="min-w-0">
-                    <span className="line-clamp-2 block fs-15 font-semibold leading-tight">{l.qty > 1 ? `${l.qty}x ` : ""}{tr(l.item, lang).name}</span>
+                    <span className="line-clamp-2 fs-15 font-semibold leading-tight">{l.qty > 1 ? `${l.qty}x ` : ""}{tr(l.item, lang).name}</span>
                     <span className="tnum fs-13.5 text-black/60">{brl(basePrice(l.item) * l.qty)}</span>
                   </span>
                 </button>
@@ -102,7 +102,7 @@ export function WifiSheet({ name, pass, t, onClose }: { name: string; pass: stri
 }
 
 /** Lê o prato em voz alta, na língua do cardápio (voz do próprio celular). */
-export function Ouvir({ text, lang, t }: { text: string; lang: Lang; t: T }) {
+export function Ouvir({ text, lang, t, className = "" }: { text: string; lang: Lang; t: T; className?: string }) {
   const [can, setCan] = useState(false);
   const [on, setOn] = useState(false);
   useEffect(() => {
@@ -122,8 +122,8 @@ export function Ouvir({ text, lang, t }: { text: string; lang: Lang; t: T }) {
     s.speak(u);
   }
   return (
-    <button type="button" onClick={play} aria-pressed={on} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-black/[0.06] px-3 fs-13 font-semibold text-black/75">
-      <Icon name={on ? "pause" : "sound"} size={15} stroke={2} /> {on ? t("stopListen") : t("listen")}
+    <button type="button" onClick={play} aria-pressed={on} className={className}>
+      <Icon name={on ? "pause" : "sound"} size={19} stroke={1.9} /> {on ? t("stopListen") : t("listen")}
     </button>
   );
 }

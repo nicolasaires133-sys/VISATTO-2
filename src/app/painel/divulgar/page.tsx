@@ -88,7 +88,7 @@ export default function Divulgar() {
                 {list.map((i) => (
                   <button key={i.id} type="button" role="radio" aria-checked={i.id === id} onClick={() => setId(i.id)} className={`overflow-hidden rounded-xl text-left ring-1 ${i.id === id ? "ring-2 ring-ink" : "ring-black/10"}`}>
                     <img src={i.image} alt="" loading="lazy" className="aspect-square w-full bg-[#efe9e0] object-cover" />
-                    <span className="line-clamp-2 block px-2 py-1.5 text-[12.5px] font-semibold leading-tight">{i.name}</span>
+                    <span className="line-clamp-2 px-2 py-1.5 text-[12.5px] font-semibold leading-tight">{i.name}</span>
                   </button>
                 ))}
               </div>

@@ -6,6 +6,7 @@ import { basePrice } from "@/lib/options";
 import { estimateMinutes } from "@/lib/eta";
 import { readLoyalty, stampsOf } from "@/lib/loyalty";
 import { cityFrom, pixPayload } from "@/lib/pix";
+import { lerInterface } from "@/lib/interfaces";
 
 export async function GET(_req: Request, ctx: { params: Promise<{ slug: string; id: string }> }) {
   const { slug, id } = await ctx.params;
@@ -19,7 +20,11 @@ export async function GET(_req: Request, ctx: { params: Promise<{ slug: string; 
     [id, r.id]
   );
   if (!order) return fail("Pedido não encontrado.", 404);
-  const items = await db.query(`SELECT item_id, half_id, name, qty, notes, options, price_cents FROM order_items WHERE order_id=$1`, [id]);
+  const items = await db.query(
+    `SELECT oi.item_id, oi.half_id, oi.name, oi.qty, oi.notes, oi.options, oi.price_cents,
+            CASE WHEN i.photo_mode='none' OR i.image LIKE 'data:%' THEN '' ELSE COALESCE(i.image,'') END AS image,
+            (COALESCE(i.model_published,false) AND i.model_status='pronto' AND COALESCE(oi.half_id,'')='') AS has3d
+       FROM order_items oi LEFT JOIN items i ON i.id=oi.item_id WHERE oi.order_id=$1`, [id]);
   const [fb] = await db.query<{ stars: number }>(`SELECT stars FROM feedback WHERE order_id=$1`, [id]);
   const { customer_phone: phone, ...pub } = order;
   const eta = ["novo", "preparo"].includes(order.status) ? await estimateMinutes(r.id, order.channel === "delivery" && !order.pickup ? "delivery" : "mesa", order.created_at) : null;
@@ -63,6 +68,11 @@ export async function GET(_req: Request, ctx: { params: Promise<{ slug: string; 
       pix_key: order.payment === "pix" ? r.pix_key || "" : "",
       pix_code: pixCode,
       menu_theme: r.menu_theme || "claro",
+      menu_style: r.menu_style || "moderno",
+      menu_ui: lerInterface(r.menu_ui),
+      brand2: r.brand2 || "",
+      logo_url: r.logo_url || "",
+      cover_url: r.cover_url || "",
       pix_name: order.payment === "pix" ? r.pix_name || r.name : "",
       address: order.pickup ? r.address || "" : "",
       pickup_eta: order.pickup ? r.pickup_eta || "" : "",

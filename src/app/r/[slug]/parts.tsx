@@ -53,14 +53,47 @@ if (typeof window !== "undefined")
   });
 
 /** Folha que sobe de baixo. O botão "voltar" do celular fecha a folha em vez de sair do cardápio. */
-export function Sheet({ children, onClose, full = false, label }: { children: React.ReactNode; onClose: () => void; full?: boolean; label: string }) {
+export function Sheet({ children, onClose, full = false, wide = false, enter = "", label }: { children: React.ReactNode; onClose: () => void; full?: boolean; /** no computador ocupa duas colunas */ wide?: boolean; /** veio do prato ao lado: entra de lado em vez de subir */ enter?: "" | "next" | "prev"; label: string }) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const box = useRef<HTMLDivElement>(null);
   useFocusTrap(box);
+  // puxar a folha para baixo fecha (só no celular, e só quando a lista já está no topo)
+  const drag = useRef<{ x: number; y: number; t: number; dy: number; on: boolean } | null>(null);
+  function dragStart(e: React.TouchEvent) {
+    drag.current = null;
+    if (window.innerWidth >= 640 || e.touches.length > 1) return;
+    const alvo = e.target as Element;
+    if (alvo.closest("model-viewer, input, textarea, select")) return;
+    for (let el: Element | null = alvo; el && el !== box.current; el = el.parentElement) if (el.scrollTop > 0) return;
+    drag.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), dy: 0, on: false };
+  }
+  function dragMove(e: React.TouchEvent) {
+    const d = drag.current, el = box.current;
+    if (!d || !el) return;
+    const dy = e.touches[0].clientY - d.y, dx = Math.abs(e.touches[0].clientX - d.x);
+    if (!d.on) {
+      if (dx > 10 || dy < -6) { drag.current = null; return; }
+      if (dy < 12) return;
+      d.on = true;
+    }
+    d.dy = Math.max(0, dy - 12);
+    el.style.transition = "none";
+    el.style.transform = `translateY(${d.dy}px)`;
+  }
+  function dragEnd() {
+    const d = drag.current, el = box.current;
+    drag.current = null;
+    if (!d?.on || !el) return;
+    const vai = d.dy > 130 || (d.dy > 40 && d.dy / (Date.now() - d.t) > 0.7);
+    el.style.transition = "transform .2s ease-out";
+    el.style.transform = vai ? "translateY(100%)" : "";
+    if (vai) setTimeout(() => closeRef.current(), 170);
+  }
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    document.documentElement.style.overscrollBehaviorY = "contain"; // puxar a folha não recarrega a página
     const me = { current: () => closeRef.current() };
     openSheets.push(me);
     ensureEntry();
@@ -68,6 +101,7 @@ export function Sheet({ children, onClose, full = false, label }: { children: Re
     window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prev;
+      document.documentElement.style.overscrollBehaviorY = "";
       window.removeEventListener("keydown", onKey);
       openSheets.splice(openSheets.indexOf(me), 1);
       // fechou pelo X ou por uma ação e nenhuma outra folha abriu: tira a entrada do histórico
@@ -93,8 +127,13 @@ export function Sheet({ children, onClose, full = false, label }: { children: Re
         aria-label={label}
         style={{ outline: "none" }}
         onClick={(e) => e.stopPropagation()}
-        className={`animate-sheet flex outline-none w-full max-w-2xl flex-col overflow-hidden bg-white sm:rounded-[28px] ${full ? "h-[100dvh] sm:h-[90dvh]" : "max-h-[94dvh] rounded-t-[28px]"}`}
+        onTouchStart={dragStart}
+        onTouchMove={dragMove}
+        onTouchEnd={dragEnd}
+        onTouchCancel={dragEnd}
+        className={`${enter === "next" ? "entra-dir" : enter === "prev" ? "entra-esq" : "animate-sheet"} relative flex outline-none w-full max-w-2xl flex-col overflow-hidden bg-white sm:rounded-[28px] ${wide ? "md:h-[min(88dvh,760px)] md:max-w-[1080px]" : ""} ${full ? "h-[100dvh] sm:h-[90dvh]" : "max-h-[94dvh] rounded-t-[28px]"}`}
       >
+        <span aria-hidden className="pointer-events-none absolute left-1/2 top-1.5 z-20 h-1 w-9 -translate-x-1/2 rounded-full bg-black/20 sm:hidden" />
         {children}
       </div>
     </div>

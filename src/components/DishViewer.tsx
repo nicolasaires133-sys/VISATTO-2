@@ -67,7 +67,38 @@ async function canUseLite() {
 
 /** Um prato que dá para trazer para a mesa sem sair da câmera. */
 export type ArDish = { id: string; name: string; price_cents?: number; glb: string; image?: string; canAdd?: boolean };
-const AR_TEXT = { searching: "Procurando a mesa...", hint: "Aponte para a mesa e mova o celular devagar", drag: "Arraste para mudar de lugar", add: "Adicionar", added: "No pedido", others: "Ver outro prato aqui", loading: "Trazendo o prato...", top: "De cima", side: "De lado", close: "De perto", inside: "Toque para ver o que tem no prato" };
+const AR_TEXT = {
+  searching: "Procurando a mesa...", hint: "Aponte para a mesa e mova o celular devagar", drag: "Arraste para mudar de lugar", add: "Adicionar", added: "No pedido", others: "Ver outro prato aqui", loading: "Trazendo o prato...", top: "De cima", side: "De lado", close: "De perto", inside: "Toque para ver o que tem no prato",
+  load3d: "Carregando 3D...", spin: "Gire com o dedo", see: "Ver na minha mesa, em tamanho real", fail: "Não foi possível carregar o 3D deste prato.", how: "Como ver o prato na mesa", open: "Abrir a câmera", later: "Agora não",
+  qr1: "Aponte a câmera do celular para o QR e toque em", qr2: "Ver na minha mesa", qr3: "o prato aparece em cima da sua mesa, no tamanho real.",
+  inApp: "Para ver o prato na sua mesa, abra este cardápio no navegador do celular (toque nos três pontinhos e em “Abrir no navegador”).",
+  other: "Para ver o prato na sua mesa, abra esta página no Safari (iPhone) ou no Chrome (Android). Aqui dá para girar o prato com o dedo.",
+  noCam: "Não foi possível abrir a câmera. Confira se o navegador tem permissão para usar a câmera.",
+};
+const AR_PASSOS = {
+  clip: ["Vai aparecer um cartão da Apple embaixo da tela. Toque em Abrir (não instala nada).", "Aponte a câmera para a mesa e mova o celular devagar enquanto as bolinhas giram.", "O prato aparece pronto, no tamanho real, em cima da mesa. Arraste com o dedo para mudar de lugar."],
+  ios: ["Antes de abrir, aponte o celular para o lugar da mesa onde o prato vai ficar.", "Mova o celular devagar enquanto o iPhone reconhece a mesa. O prato aparece quando ela for encontrada.", "Ficou no lugar errado? Arraste o prato com um dedo. Com dois dedos, você gira. O tamanho é o real."],
+  geral: ["Aponte a câmera para a mesa, em um lugar livre e bem iluminado.", "Mova o celular devagar enquanto as bolinhas giram: o prato aparece pronto, no tamanho real, quando a mesa for encontrada.", "Arraste para mudar de lugar e gire com dois dedos. O tamanho é o real."],
+};
+type Idioma = "pt" | "en" | "es";
+const AR_LANG: Record<Exclude<Idioma, "pt">, { t: Partial<typeof AR_TEXT>; p: typeof AR_PASSOS }> = {
+  en: {
+    t: { load3d: "Loading 3D...", spin: "Drag to spin", see: "See it on my table, real size", fail: "This dish's 3D couldn't be loaded.", how: "How to see the dish on your table", open: "Open the camera", later: "Not now", qr1: "Point your phone camera at the QR and tap", qr2: "See it on my table", qr3: "the dish shows up on your table, in real size.", inApp: "To see the dish on your table, open this menu in your phone's browser (tap the three dots, then “Open in browser”).", other: "To see the dish on your table, open this page in Safari (iPhone) or Chrome (Android). Here you can spin it with your finger.", noCam: "The camera couldn't be opened. Check that the browser is allowed to use it." },
+    p: {
+      clip: ["An Apple card appears at the bottom of the screen. Tap Open (nothing is installed).", "Point the camera at the table and move the phone slowly while the dots spin.", "The dish appears on the table, in real size. Drag it with your finger to move it."],
+      ios: ["Before opening, point the phone at the spot on the table where the dish will go.", "Move the phone slowly while the iPhone finds the table. The dish appears once it's found.", "Wrong spot? Drag the dish with one finger. Use two to turn it. The size is real."],
+      geral: ["Point the camera at a clear, well-lit spot on the table.", "Move the phone slowly while the dots spin: the dish appears in real size once the table is found.", "Drag to move it and turn it with two fingers. The size is real."],
+    },
+  },
+  es: {
+    t: { load3d: "Cargando 3D...", spin: "Gira con el dedo", see: "Ver en mi mesa, en tamaño real", fail: "No se pudo cargar el 3D de este plato.", how: "Cómo ver el plato en la mesa", open: "Abrir la cámara", later: "Ahora no", qr1: "Apunta la cámara del celular al QR y toca", qr2: "Ver en mi mesa", qr3: "el plato aparece sobre tu mesa, en tamaño real.", inApp: "Para ver el plato en tu mesa, abre este menú en el navegador del celular (toca los tres puntos y “Abrir en el navegador”).", other: "Para ver el plato en tu mesa, abre esta página en Safari (iPhone) o Chrome (Android). Aquí puedes girarlo con el dedo.", noCam: "No se pudo abrir la cámara. Revisa si el navegador tiene permiso para usarla." },
+    p: {
+      clip: ["Aparece una tarjeta de Apple abajo. Toca Abrir (no instala nada).", "Apunta la cámara a la mesa y mueve el celular despacio mientras giran los puntos.", "El plato aparece sobre la mesa, en tamaño real. Arrástralo con el dedo para moverlo."],
+      ios: ["Antes de abrir, apunta el celular al lugar de la mesa donde irá el plato.", "Mueve el celular despacio mientras el iPhone reconoce la mesa. El plato aparece cuando la encuentra.", "¿Quedó en otro lugar? Arrástralo con un dedo. Con dos, lo giras. El tamaño es real."],
+      geral: ["Apunta la cámara a un lugar libre y bien iluminado de la mesa.", "Mueve el celular despacio mientras giran los puntos: el plato aparece en tamaño real cuando encuentra la mesa.", "Arrastra para moverlo y gíralo con dos dedos. El tamaño es real."],
+    },
+  },
+};
 
 export default function DishViewer({
   model,
@@ -94,6 +125,7 @@ export default function DishViewer({
   onArAdd,
   onArExit,
   arText,
+  lang = "pt",
   surface = "lisa",
 }: {
   model: DishModel;
@@ -127,6 +159,7 @@ export default function DishViewer({
   onArExit?: (id: string) => void;
   /** textos da câmera no idioma do cliente */
   arText?: Partial<typeof AR_TEXT>;
+  lang?: Idioma;
   /** mesa que aparece embaixo do prato na tela */
   surface?: Superficie;
   /** tenta abrir a câmera sozinho assim que o prato carrega (página do App Clip) */
@@ -154,7 +187,10 @@ export default function DishViewer({
   // câmera aberta (WebXR): enquanto procura a mesa, o prato fica escondido e aparece um círculo de bolinhas
   const [arSearching, setArSearching] = useState(false);
   const [iosXr, setIosXr] = useState<IosXr | null>(null);
-  const txt = { ...AR_TEXT, ...arText };
+  const txt = { ...AR_TEXT, ...(lang === "pt" ? {} : AR_LANG[lang].t), ...arText };
+  const passos = lang === "pt" ? AR_PASSOS : AR_LANG[lang].p;
+  const txtRef = useRef(txt);
+  txtRef.current = txt;
   // dentro da câmera: qual prato está na mesa e o que já foi para o pedido
   const [arOn, setArOn] = useState(false);
   const [placed, setPlaced] = useState(false);
@@ -256,7 +292,7 @@ export default function DishViewer({
       if (s === "failed") {
         setArSearching(false);
         setAlpha(1);
-        setArMsg("Não foi possível abrir a câmera. Confira se o navegador tem permissão para usar a câmera.");
+        setArMsg(txtRef.current.noCam);
       }
       if (s === "session-started") {
         setArMsg("");
@@ -330,9 +366,9 @@ export default function DishViewer({
     onEvent?.("ar");
     try {
       const r = el.activateAR();
-      if (r && typeof r.catch === "function") r.catch(() => setArMsg("Não foi possível abrir a câmera."));
+      if (r && typeof r.catch === "function") r.catch(() => setArMsg(txt.noCam));
     } catch {
-      setArMsg("Não foi possível abrir a câmera.");
+      setArMsg(txt.noCam);
     }
   }
 
@@ -404,7 +440,6 @@ export default function DishViewer({
             src={src}
             ios-src={iosSrc}
             alt={alt}
-            poster={poster || undefined}
             ar={true}
             ar-modes={model.glb.startsWith("blob:") ? "webxr quick-look" : "webxr scene-viewer quick-look"}
             ar-scale="fixed"
@@ -469,23 +504,25 @@ export default function DishViewer({
             )}
           </model-viewer>
         )}
+        {/* a foto ocupa o palco inteiro e some devagar quando o 3D fica pronto */}
+        {poster && !arOn && <img src={poster} alt="" aria-hidden className={`pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${loaded ? "opacity-0" : "opacity-100"}`} />}
         {!loaded && !failed && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-3 mx-auto w-40">
+          <div className={`pointer-events-none absolute inset-x-0 bottom-3 mx-auto w-44 ${poster ? "rounded-full bg-[rgba(255,255,255,0.92)] px-4 pb-1.5 pt-2.5" : ""}`}>
             <div className={`h-1.5 overflow-hidden rounded-full ${dark ? "bg-white/15" : "bg-black/10"}`}>
               <div className="h-full rounded-full transition-all" style={{ width: `${Math.max(8, progress)}%`, background: color }} />
             </div>
-            <p className={`mt-1 text-center fs-11 ${dark ? "text-white/55" : "text-black/60"}`}>Carregando 3D...</p>
+            <p className={`mt-1 text-center fs-12 font-semibold ${dark ? "text-white/70" : "text-[#4a5263]"}`}>{txt.load3d}</p>
           </div>
         )}
         {failed && (
-          <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-black/55">
-            Não foi possível carregar o 3D deste prato.
+          <div className={`absolute inset-0 grid place-items-center p-6 text-center text-sm font-semibold ${poster ? "bg-black/45 text-white" : "text-black/55"}`}>
+            {txt.fail}
           </div>
         )}
         {loaded && !touched && !angles && !dark && !hideHint && (
           <span className="pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 fs-12 font-semibold" style={{ background: "rgb(255 255 255 / 0.92)", color: "#3d4659" }}>
             <Icon name="rotate" size={14} />
-            Gire com o dedo
+            {txt.spin}
           </span>
         )}
         {loaded && !dark && !hideHint && (touched || angles) && (
@@ -497,35 +534,39 @@ export default function DishViewer({
         )}
       </div>
 
-      {loaded && pins.length > 0 && !dark && (
+      {!failed && pins.length > 0 && !dark && (
         <div className="no-scrollbar mt-2.5 flex items-center gap-1.5 overflow-x-auto" role="group" aria-label={txt.inside}>
           {pins.map((p, i) => (
-            <button key={i} type="button" aria-pressed={pin === i} onClick={() => focus(i)} className={`min-h-9 shrink-0 rounded-full px-3 fs-13 font-semibold transition-colors ${pin === i ? "bg-ink text-white" : "bg-black/[0.06] text-black/75"}`}>{p.t}</button>
+            <button key={i} type="button" aria-pressed={pin === i} disabled={!loaded} onClick={() => focus(i)} className={`min-h-9 shrink-0 rounded-full px-3 fs-13 font-semibold transition-colors ${pin === i ? "bg-ink text-white" : "bg-black/[0.06] text-black/75"}`}>{p.t}</button>
           ))}
         </div>
       )}
 
       {dims && !hideDims && <p className="mt-2 text-center fs-13 text-black/60">Tamanho real: {dims}</p>}
 
+      {/* no celular o botão já ocupa o lugar dele enquanto o 3D carrega: o texto embaixo não pula */}
+      {showArButton && !loaded && !failed && mobile && !inApp && (
+        <div className="mt-3"><span className="btn h-[52px] w-full fs-16 text-white opacity-45" style={{ background: "#172033" }} aria-hidden><Icon name="scan" size={20} stroke={2} />{txt.see}</span></div>
+      )}
       {showArButton && loaded && (
         <div className="mt-3">
           {arOk ? (
             <button type="button" onClick={askAR} className="btn h-[52px] w-full fs-16 text-white" style={{ background: "#172033" }}>
               <Icon name="scan" size={20} stroke={2} />
-              Ver na minha mesa, em tamanho real
+              {txt.see}
             </button>
           ) : inApp ? (
             <p className="rounded-xl bg-amber-50 p-3 text-center text-sm text-amber-900">
-              Para ver o prato na sua mesa, abra este cardápio no navegador do celular (toque nos três pontinhos e em “Abrir no navegador”).
+              {txt.inApp}
             </p>
           ) : mobile ? (
             <p className="rounded-xl bg-black/5 p-3 text-center text-sm text-black/60">
-              Para ver o prato na sua mesa, abra esta página no <b>Safari</b> (iPhone) ou no <b>Chrome</b> (Android). Aqui dá para girar o prato com o dedo.
+              {txt.other}
             </p>
           ) : model.glb.startsWith("blob:") ? null : (
             <div className="flex items-center gap-4 rounded-xl bg-black/5 p-3 text-sm text-black/65">
               {qr && <img src={qr} alt="QR code para abrir no celular" className="h-24 w-24 shrink-0 rounded-lg bg-white p-1" />}
-              <p>Aponte a câmera do celular para o QR e toque em <b>Ver na minha mesa</b>: o prato aparece em cima da sua mesa, no tamanho real.</p>
+              <p>{txt.qr1} <b>{txt.qr2}</b>: {txt.qr3}</p>
             </div>
           )}
           {arMsg && <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{arMsg}</p>}
@@ -536,33 +577,17 @@ export default function DishViewer({
         <div className="fixed inset-0 z-[60] grid place-items-end bg-black/50 sm:place-items-center" onClick={() => setTips(false)}>
           <div onClick={(e) => e.stopPropagation()} className="animate-pop w-full max-w-md rounded-t-3xl bg-white p-6 sm:rounded-3xl">
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-ink text-white"><Icon name="scan" size={30} stroke={1.8} /></span>
-            <h3 className="mt-3 text-center fs-21 font-extrabold">Como ver o prato na mesa</h3>
+            <h3 className="mt-3 text-center fs-21 font-extrabold">{txt.how}</h3>
             <ol className="mt-4 space-y-3 fs-14.5">
-              {(launchIos
-                ? [
-                    "Vai aparecer um cartão da Apple embaixo da tela. Toque em Abrir (não instala nada).",
-                    "Aponte a câmera para a mesa e mova o celular devagar enquanto as bolinhas giram.",
-                    "O prato aparece pronto, no tamanho real, em cima da mesa. Arraste com o dedo para mudar de lugar.",
-                  ]
-                : ios && iosXr?.status !== "supported"
-                ? [
-                    "Antes de abrir, aponte o celular para o lugar da mesa onde o prato vai ficar.",
-                    "Mova o celular devagar enquanto o iPhone reconhece a mesa. O prato aparece quando ela for encontrada.",
-                    "Ficou no lugar errado? Arraste o prato com um dedo. Com dois dedos, você gira. O tamanho é o real.",
-                  ]
-                : [
-                    "Aponte a câmera para a mesa, em um lugar livre e bem iluminado.",
-                    "Mova o celular devagar enquanto as bolinhas giram: o prato aparece pronto, no tamanho real, quando a mesa for encontrada.",
-                    "Arraste para mudar de lugar e gire com dois dedos. O tamanho é o real.",
-                  ]
+              {(launchIos ? passos.clip : ios && iosXr?.status !== "supported" ? passos.ios : passos.geral
               ).map((t, i) => (
                 <li key={i} className="flex gap-3"><b className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs text-white" style={{ background: color }}>{i + 1}</b>{t}</li>
               ))}
             </ol>
             <button type="button" onClick={openAR} className="btn mt-5 h-[52px] w-full fs-16 text-white" style={{ background: color }}>
-              Abrir a câmera
+              {txt.open}
             </button>
-            <button type="button" onClick={() => setTips(false)} className="mt-2 w-full py-2 text-sm text-black/60">Agora não</button>
+            <button type="button" onClick={() => setTips(false)} className="mt-2 w-full py-2 text-sm text-black/60">{txt.later}</button>
           </div>
         </div>
       )}

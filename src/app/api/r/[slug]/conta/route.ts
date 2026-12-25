@@ -7,6 +7,7 @@ import { allow, clientIp } from "@/lib/limit";
 import { cityFrom, pixPayload } from "@/lib/pix";
 import { brl } from "@/lib/format";
 import { DEMOS } from "@/lib/demo";
+import { lerInterface } from "@/lib/interfaces";
 
 // No cardápio de exemplo o Pix é só demonstração: a chave "zerada" não existe em banco nenhum
 const DEMO_KEY = "00000000-0000-0000-0000-000000000000";
@@ -52,7 +53,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string }>
     pix: Boolean(r.pix_key) || DEMOS.includes(slug),
     demo: DEMOS.includes(slug) && !r.pix_key,
     pending: pending ?? null,
-    restaurant: { name: r.name, primary_color: r.primary_color, google_review_url: r.google_review_url || "" },
+    restaurant: { name: r.name, menu_theme: r.menu_theme || "claro", menu_style: r.menu_style || "moderno", menu_ui: lerInterface(r.menu_ui), brand2: r.brand2 || "", logo_url: r.logo_url || "", cover_url: r.cover_url || "", primary_color: r.primary_color, google_review_url: r.google_review_url || "" },
   });
 }
 

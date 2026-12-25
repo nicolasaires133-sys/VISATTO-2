@@ -24,7 +24,7 @@ import { PLANS } from "@/lib/plans";
 const story: StoryStep[] = [
   {
     img: "/landing/cli-cardapio.webp",
-    alt: "Cardápio aberto no celular, com o cartão fidelidade e os pratos da noite",
+    alt: "Cardápio aberto no celular, com o número da mesa, as categorias e as ofertas do dia",
     title: "Lê o QR da mesa e o cardápio abre.",
     text: "Sem baixar aplicativo e sem criar conta. O cardápio já sabe a mesa, mostra o que combina com o horário e traz o cartão fidelidade de quem já veio.",
     points: ["Funciona em qualquer celular, direto no navegador", "Filtros de vegetariano, vegano e sem glúten", "Português, inglês e espanhol"],
@@ -40,7 +40,7 @@ const story: StoryStep[] = [
     img: "/landing/cli-pedido.webp",
     alt: "Tela de acompanhamento do pedido com a previsão de ficar pronto",
     title: "Pede pelo celular e acompanha o preparo.",
-    text: "O pedido cai na hora no painel da cozinha, com o número da mesa. O cliente vê cada etapa e a previsão de quando fica pronto.",
+    text: "O pedido cai na hora no painel da cozinha, com o número da mesa. O cliente vê cada etapa, a previsão de quando fica pronto e, enquanto espera, o próprio prato em 3D.",
     points: ["Previsão feita com o tempo real da sua cozinha", "Chamar o garçom com um toque", "Cada pedido entregue vale selo no cartão fidelidade"],
   },
   {

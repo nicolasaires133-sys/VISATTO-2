@@ -126,6 +126,12 @@ select:focus-visible {
   100% { transform: translateY(0); opacity: 1; }
 }
 .animate-sheet { animation: sheet-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* passar de um prato para o outro sem fechar a folha */
+@keyframes entra-dir { 0% { transform: translateX(44px); opacity: 0.2; } 100% { transform: translateX(0); opacity: 1; } }
+@keyframes entra-esq { 0% { transform: translateX(-44px); opacity: 0.2; } 100% { transform: translateX(0); opacity: 1; } }
+.entra-dir { animation: entra-dir 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.entra-esq { animation: entra-esq 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+[role="dialog"] .overflow-y-auto { overscroll-behavior: contain; }
 
 /* troca de tela no painel: o conteúdo novo assenta no lugar */
 /* "backwards" (e não "both"): uma animação de transform que continua presa no fim faz a tela virar referência
@@ -593,3 +599,8 @@ html[data-theme="dark"] main[data-ui="vidro"] .barra-cats { background-color: rg
 main[data-ui="vidro"] :is(.text-black\/55, .text-black\/60) { color: rgb(0 0 0 / .72); }
 html[data-theme="dark"] main[data-ui="vidro"] :is(.text-black\/55, .text-black\/60) { color: rgb(238 238 234 / .8); }
 @media (min-width: 1024px) { main[data-ui] .barra-cats { background-color: transparent; backdrop-filter: none; } main[data-ui]:is([data-ui="classico"], [data-ui="vitrine"], [data-ui="grade"], [data-ui="revista"]) .aba:not([aria-current]) { background-color: transparent; } }
+
+/* atalhos do cardápio: no celular, uma fileira que corre de lado (a comida aparece já na primeira tela) */
+.atalhos > * { flex: 0 0 auto; width: min(80%, 320px); scroll-snap-align: start; }
+.atalhos > *:only-child { width: 100%; }
+@media (min-width: 768px) { .atalhos > *, .atalhos > *:only-child { width: auto; } }

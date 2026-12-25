@@ -34,6 +34,8 @@ const DishViewer = dynamic(() => import("@/components/DishViewer"), { ssr: false
 const Waiter = dynamic(() => import("./Waiter"), { ssr: false });
 
 export type MenuData = { restaurant: PublicRestaurant; categories: Category[]; items: MenuItem[]; waiter?: boolean };
+/** andamento do pedido em aberto, mostrado no próprio cardápio */
+type AoVivo = { status: string; ready: number | null; kind: "mesa" | "delivery" | "retirada" };
 type LastOrder = { id: string; number: number; at: number; channel?: "mesa" | "delivery"; itemIds?: string[] };
 const LANGS: { id: Lang; label: string }[] = [
   { id: "pt", label: "PT" },
@@ -47,7 +49,7 @@ const DIETS = ["vegetariano", "vegano", "sem gluten", "sem lactose", "zero acuca
 // topo da barra de categorias, para o filtro levar a pessoa até a lista
 const tabsTop = () => {
   const nav = document.querySelector<HTMLElement>("nav[aria-label='Categorias']");
-  return nav ? nav.getBoundingClientRect().top + window.scrollY : 0;
+  return nav?.parentElement ? nav.parentElement.getBoundingClientRect().top + window.scrollY : 0;
 };
 
 /** Bolinha que voa do botão "+" até a barra do pedido (e um toque leve no celular). */
@@ -113,6 +115,13 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
   const [chat, setChat] = useState<ChatEntry[]>([]);
   const [sessionId, setSessionId] = useState("");
   const [toast, setToast] = useState("");
+  const [undo, setUndo] = useState<(() => void) | null>(null);
+  const [live, setLive] = useState<AoVivo | null>(null);
+  const [topGone, setTopGone] = useState(false);
+  const [recent, setRecent] = useState<string[]>([]);
+  const [side, setSide] = useState<"" | "next" | "prev">("");
+  const headerRef = useRef<HTMLElement>(null);
+  const before = useRef(0);
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [lastOrder, setLastOrder] = useState<LastOrder | null>(null);
@@ -159,6 +168,8 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
     const device = (navigator.language || "pt").slice(0, 2);
     const pick = [saved, device].find((l) => l === "pt" || ((l === "en" || l === "es") && langs.includes(l)));
     if (pick) setLangState(pick as Lang);
+    save("gia:lang-em-uso", pick ?? "pt");
+    setRecent(store<string[]>(`gia:${K}:buscas`, []));
     setRoundOff(store<string>(`gia:${K}:round`, "") === lo?.id);
     setFavs(store<string[]>(`gia:${K}:fav`, []));
     setHist(store<Record<string, number>>(`gia:${K}:hist`, {}));
@@ -220,6 +231,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
   // leitor de tela fala no idioma escolhido
   useEffect(() => {
     document.documentElement.lang = lang === "en" ? "en" : lang === "es" ? "es" : "pt-BR";
+    if (loaded.current) save("gia:lang-em-uso", lang); // o acompanhamento e a conta seguem no mesmo idioma
   }, [lang]);
   const langs = r.languages ?? [];
   const setLang = (l: Lang) => {
@@ -287,6 +299,30 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
       return next;
     });
   }
+  // andamento do pedido em aberto: a pessoa continua vendo o cardápio sem perder o pedido de vista
+  useEffect(() => {
+    if (!lastOrder || equipe || totem || olhar) return;
+    let on = true, was = "";
+    let timer: ReturnType<typeof setInterval>;
+    const load = () => api<any>(`/api/r/${slug}/orders/${lastOrder.id}`).then((d) => {
+      if (!on) return;
+      const st = d.order.status as string;
+      setLive({ status: st, ready: d.eta ? new Date(d.order.created_at).getTime() + d.eta.minutes * 60_000 : null, kind: d.order.channel === "delivery" ? (d.order.pickup ? "retirada" : "delivery") : "mesa" });
+      if (was && was !== st && (st === "pronto" || st === "saiu")) { try { navigator.vibrate?.([180, 100, 180]); } catch {} flash(liveTitle(st, d.order.channel === "mesa" ? "mesa" : d.order.pickup ? "retirada" : "delivery")); }
+      was = st;
+      if (st === "entregue" || st === "cancelado") clearInterval(timer);
+    }).catch(() => {});
+    load();
+    timer = setInterval(() => !document.hidden && load(), 15_000);
+    return () => { on = false; clearInterval(timer); };
+  }, [lastOrder?.id, slug]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el || !lastOrder) return;
+    const io = new IntersectionObserver(([e]) => setTopGone(!e.isIntersecting), { rootMargin: "-40px 0px 0px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [lastOrder?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // pratos marcados para esta hora do dia (almoço, noite...)
   const forNow = useMemo(() => items.filter((i) => i.available && i.dayparts?.includes(daypart) && fits(i)).slice(0, 8), [items, daypart, fits]);
   // segunda rodada: uns 25 minutos depois do pedido na mesa, sugere sobremesa (ou bebida)
@@ -339,10 +375,11 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
   }
 
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  function flash(msg: string) {
+  function flash(msg: string, desfazer?: () => void) {
     setToast(msg);
+    setUndo(() => desfazer ?? null);
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(""), 2000);
+    toastTimer.current = setTimeout(() => setToast(""), desfazer ? 6000 : 2000);
   }
 
   function addToCart(itemId: string, qty = 1, notes = "", viaAi = false, viaSuggest = false, from?: Element | null, opts?: Picks, half?: string) {
@@ -392,16 +429,52 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
     ...(featured.length ? [{ id: "destaques", name: t("featuredTab"), icon: "star" }] : []),
     ...groups.map((g) => ({ id: g.id, name: g.name, icon: CAT_ICON[g.icon] ?? "bowl" })),
   ];
+  const liveTitle = (st: string, kind: AoVivo["kind"]) => t(st === "preparo" ? "lvCook" : st === "pronto" ? (kind === "retirada" ? "lvPick" : "lvReady") : st === "saiu" ? "lvOut" : st === "entregue" ? "lvDone" : st === "cancelado" ? "lvNo" : "lvSent");
+  const liveSub = live?.ready ? t(live.kind === "delivery" ? "lvArrive" : "lvAt", { h: new Date(live.ready).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) }) : t("trackOrder");
+  const liveOn = Boolean(lastOrder && live && !["entregue", "cancelado"].includes(live.status));
+
+  function openSearch() {
+    before.current = window.scrollY;
+    setSearching(true);
+  }
+  function closeSearch(back = true) {
+    setSearching(false);
+    setQuery("");
+    if (back) requestAnimationFrame(() => window.scrollTo({ top: before.current }));
+  }
+  // a busca começa sempre no alto da lista, onde quer que a pessoa estivesse
+  useEffect(() => {
+    if (searching && window.innerWidth < 1024) window.scrollTo({ top: tabsTop() });
+    else if (searching && window.scrollY > tabsTop()) window.scrollTo({ top: tabsTop() });
+  }, [searching, query]);
+  function remember() {
+    const q = query.trim();
+    if (q.length < 3 || !results?.length || totem) return;
+    setRecent((l) => { const n = [q, ...l.filter((x) => norm(x) !== norm(q))].slice(0, 5); save(`gia:${K}:buscas`, n); return n; });
+  }
+  /** pratos vizinhos, na ordem em que aparecem na tela */
+  const around = (cur: MenuItem) => {
+    const list = (results && results.some((i) => i.id === cur.id) ? results : groups.find((g) => g.items.some((i) => i.id === cur.id))?.items ?? []).filter((i) => i.available || i.id === cur.id);
+    const k = list.findIndex((i) => i.id === cur.id);
+    return { prev: list[k - 1], next: k < 0 ? undefined : list[k + 1] };
+  };
+  const removeLine = (idx: number) => {
+    const line = cart[idx], it = line && byId.get(line.itemId);
+    if (!it) return;
+    setCart((c) => c.filter((_, n) => n !== idx));
+    flash(t("removed", { name: lineName(it, byId.get(line.half ?? ""), lang) }), () => setCart((c) => [...c.slice(0, idx), line, ...c.slice(idx)]));
+  };
+
   const canCall = r.dine_in_enabled && channel === "mesa" && !totem;
 
   const controles = <>
-          <button type="button" aria-pressed={big} onClick={() => setBig(!big)} className={`absolute left-4 top-4 inline-flex h-9 items-center gap-1.5 rounded-full px-3 fs-13 font-bold ring-1 ring-white/20 backdrop-blur transition-colors ${big ? "bg-[#ffffff] text-[#172033]" : "bg-black/60 text-white"}`}>
-            <span aria-hidden className="fs-16 leading-none">A+</span> {t("bigText")}
+          <button type="button" aria-pressed={big} onClick={() => setBig(!big)} className={`absolute left-4 top-4 z-[2] inline-flex h-9 items-center gap-1.5 rounded-full px-3 fs-13 font-bold ring-1 ring-white/20 backdrop-blur transition-colors ${big ? "bg-[#ffffff] text-[#172033]" : "bg-black/60 text-white"}`}>
+            <span aria-hidden className="fs-16 leading-none">A+</span> <span className="sr-only sm:not-sr-only">{t("bigText")}</span>
           </button>
           {langs.length > 0 && (
-            <div className="absolute right-4 top-4 flex rounded-full bg-black/35 p-0.5 fs-12 font-bold text-white ring-1 ring-white/20 backdrop-blur" role="group" aria-label={t("language")}>
+            <div className="absolute right-4 top-4 z-[2] flex rounded-full bg-black/45 p-0.5 fs-12 font-bold text-white ring-1 ring-white/20 backdrop-blur" role="group" aria-label={t("language")}>
               {LANGS.filter((l) => l.id === "pt" || langs.includes(l.id)).map((l) => (
-                <button key={l.id} aria-pressed={lang === l.id} onClick={() => setLang(l.id)} className={`rounded-full px-2.5 py-1 transition-colors ${lang === l.id ? "bg-white text-ink" : "text-white/85"}`}>{l.label}</button>
+                <button key={l.id} aria-pressed={lang === l.id} onClick={() => setLang(l.id)} className={`rounded-full px-2.5 py-1 transition-colors ${lang === l.id ? "bg-white text-ink" : "text-white"}`}>{l.label}</button>
               ))}
             </div>
           )}
@@ -410,11 +483,12 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
     ? <img src={r.logo_url} alt={`Logo ${r.name}`} className={`bg-[#ffffff] object-cover shadow-md ${extra} ${cls}`} />
     : <span className={`logo-letra grid place-items-center font-display font-extrabold text-white shadow-md ${extra} ${cls}`} style={{ background: color }} aria-hidden>{r.name.trim().charAt(0).toUpperCase()}</span>;
   const endereco = (cls: string) => r.address ? (
-    <p className={`endereco mt-1 flex items-start gap-1 fs-13.5 ${cls}`}><Icon name="pin" size={15} className="mt-0.5 shrink-0" /><span className="line-clamp-2">{r.address}</span></p>
+    <p className={`endereco mt-1 flex items-start gap-1 fs-13.5 ${cls}`}><Icon name="pin" size={15} className="mt-0.5 shrink-0" /><span className="line-clamp-1 md:line-clamp-2">{r.address}</span></p>
   ) : null;
   // quem já pediu aqui é recebido pelo nome (guardado só no aparelho da pessoa)
   const saudacao = who ? <p className="mt-1 fs-14.5 font-semibold">{t("welcomeBack", { n: who })}</p> : null;
   const chips = <div className="chips flex flex-wrap items-center gap-2">
+            {fromQr && <span className="na-mesa inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 py-1 fs-13.5 font-bold text-white" style={{ background: "#172033" }}><Icon name="table" size={15} /> {t("youAtTable", { n: table })}</span>}
             {hoursNow.label && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.05] px-2.5 py-1 fs-12.5 font-semibold text-black/75">
                 <span className={`h-2 w-2 rounded-full ${hoursNow.open ? "bg-emerald-500" : "bg-red-500"}`} aria-hidden />
@@ -422,7 +496,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
               </span>
             )}
             {items.some((i) => i.model) && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.05] px-2.5 py-1 fs-12.5 font-semibold text-black/75">
+              <span className="hidden items-center gap-1.5 rounded-full bg-black/[0.05] px-2.5 py-1 fs-12.5 font-semibold text-black/75 md:inline-flex">
                 <Icon name="cube" size={13} stroke={2} /> {t("has3d")}
               </span>
             )}
@@ -432,11 +506,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
               </button>
             )}
           </div>;
-  const modoPedido = fromQr ? (
-            <p className="na-mesa flex items-center justify-center gap-2 rounded-2xl px-3.5 py-2.5 fs-15 font-bold text-white" style={{ background: "#172033" }}>
-              <Icon name="table" size={18} /> {t("youAtTable", { n: table })}
-            </p>
-          ) : (r.dine_in_enabled || r.delivery_enabled || r.pickup_enabled) && (
+  const modoPedido = fromQr ? null : (r.dine_in_enabled || r.delivery_enabled || r.pickup_enabled) && (
             <div className="modos flex rounded-2xl bg-black/[0.05] p-1 fs-13.5 font-semibold" role="tablist" aria-label={t("howOrder")}>
               {r.dine_in_enabled && (
                 <button role="tab" aria-selected={channel === "mesa"} onClick={() => setChannel("mesa")} className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 transition-colors duration-200 ${channel === "mesa" ? "bg-white text-ink shadow-sm" : "text-black/60"}`}>
@@ -454,7 +524,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
           );
 
   return (
-    <main data-estilo={r.menu_style || "moderno"} data-ui={ui} className="mx-auto min-h-dvh max-w-2xl bg-white pb-32 sm:my-0 md:max-w-none" style={{ ["--color-brand" as any]: color, ["--accent-light" as any]: color, ["--accent-dark" as any]: readableOnDark(color), ["--cor2" as any]: r.brand2 || `color-mix(in srgb, ${color} 55%, white)` }}>
+    <main data-estilo={r.menu_style || "moderno"} data-ui={ui} className="mx-auto min-h-dvh max-w-2xl bg-white pb-40 sm:my-0 md:max-w-none" style={{ ["--color-brand" as any]: color, ["--accent-light" as any]: color, ["--accent-dark" as any]: readableOnDark(color), ["--cor2" as any]: r.brand2 || `color-mix(in srgb, ${color} 55%, white)` }}>
       {ui === "vidro" && <div aria-hidden className="vidro-fundo"><i style={{ backgroundImage: r.cover_url ? `url("${mini(r.cover_url).replace(/["\\]/g, "")}")` : undefined }} /></div>}
       {previa && (
         <div className="flex items-center gap-3 px-4 py-2.5" style={{ background: "#141b2d", color: "#fff" }}>
@@ -469,25 +539,25 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
           <a href="/painel" className="shrink-0 underline underline-offset-2">Voltar ao painel</a>
         </p>
       )}
-      <header className="relative">
+      <header ref={headerRef} className="relative">
         {topo === "centro" ? (
           /* Da marca: um campo inteiro na cor da casa. Revista: a mesma ordem, em papel claro. */
-          <div className={`topo-centro relative overflow-hidden px-5 pb-6 pt-16 text-center ${ui === "marca" ? "na-cor" : ""}`}>
+          <div className={`topo-centro relative overflow-hidden px-5 pb-5 pt-5 text-center md:pb-7 md:pt-12 ${ui === "marca" ? "na-cor" : ""}`}>
             {ui === "marca" && r.cover_url && <img src={mini(r.cover_url)} alt="" fetchPriority="high" decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-20 mix-blend-luminosity" />}
             {controles}
             <div className="relative mx-auto max-w-xl">
-              {logo("mx-auto h-[104px] w-[104px] rounded-[30px] fs-44", "logo-centro")}
-              <h1 className="mt-4 text-balance font-display fs-34 font-extrabold leading-[1.02]">{r.name}</h1>
+              {logo("mx-auto h-[76px] w-[76px] rounded-[23px] fs-34 md:h-[104px] md:w-[104px] md:rounded-[30px] md:text-[44px]", "logo-centro")}
+              <h1 className="mt-3 text-balance font-display fs-30 font-extrabold leading-[1.02] md:mt-4 md:text-[40px]">{r.name}</h1>
               {endereco("justify-center")}
               {saudacao}
-              <div className="mt-4 [&>.chips]:justify-center">{chips}</div>
-              <div className="mx-auto mt-4 max-w-md">{modoPedido}</div>
+              <div className="mt-3 [&>.chips]:justify-center">{chips}</div>
+              {modoPedido && <div className="mx-auto mt-3 max-w-md">{modoPedido}</div>}
             </div>
           </div>
         ) : topo === "foto" ? (
           /* Vitrine: a foto da casa toma o topo e o nome vai por cima dela */
           <>
-            <div className="relative h-[300px] overflow-hidden bg-ink md:h-[420px]">
+            <div className="relative h-[228px] overflow-hidden bg-ink md:h-[420px]">
               {r.cover_url ? (
               <img src={mini(r.cover_url)} alt="" fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
             ) : (
@@ -508,12 +578,12 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
                 </div>
               </div>
             </div>
-            <div className="mx-auto max-w-[1400px] space-y-3 px-5 pt-4 md:flex md:items-center md:justify-between md:gap-6 md:space-y-0 lg:px-8">{chips}<div className="md:min-w-[320px]">{modoPedido}</div></div>
+            <div className="mx-auto max-w-[1400px] space-y-3 px-5 pt-4 md:flex md:items-center md:justify-between md:gap-6 md:space-y-0 lg:px-8">{chips}{modoPedido && <div className="md:min-w-[320px]">{modoPedido}</div>}</div>
           </>
         ) : (
           <>
             {/* capa: a foto da loja; sem foto, um mosaico com os pratos da casa */}
-            <div className="relative h-[168px] overflow-hidden bg-ink md:h-[280px]">
+            <div className="relative h-[136px] overflow-hidden bg-ink md:h-[280px]">
               {r.cover_url ? (
               <img src={mini(r.cover_url)} alt="" fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
             ) : (
@@ -541,7 +611,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
           </>
         )}
 
-        <div className="atalhos space-y-3 px-4 pb-3 pt-3 md:mx-auto md:grid md:max-w-[1400px] md:auto-rows-fr md:grid-cols-[repeat(auto-fit,minmax(300px,1fr))] md:gap-3 md:space-y-0 md:px-5 lg:px-8 lg:pt-5">
+        <div className="avisos space-y-3 px-4 pt-3 empty:hidden md:mx-auto md:max-w-[1400px] md:px-5 lg:px-8 lg:pt-5">
           {paused && (
             <p className="flex gap-2 rounded-2xl bg-amber-50 p-3.5 fs-14 text-amber-950 ring-1 ring-amber-200/60">
               <Icon name="pause" size={18} className="mt-0.5" />
@@ -553,15 +623,18 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
             <a href={`/r/${slug}/pedido/${lastOrder.id}`} className="flex items-center gap-3 rounded-2xl bg-white p-3.5 ring-1 ring-black/[0.08] transition-colors hover:bg-black/[0.02]">
               <span className="grid h-10 w-10 place-items-center rounded-full text-white" style={{ background: color }}><Icon name="receipt" size={20} /></span>
               <span className="flex-1 fs-14.5">
-                <b className="block">{t("orderSent", { n: lastOrder.number })}</b>
-                <span className="text-black/60">{t("trackOrder")}</span>
+                <b className="block">{live ? `#${lastOrder.number} · ${liveTitle(live.status, live.kind)}` : t("orderSent", { n: lastOrder.number })}</b>
+                <span className="text-black/60">{liveOn ? liveSub : t("trackOrder")}</span>
+                {liveOn && <Andamento status={live!.status} color={color} />}
               </span>
               <Icon name="right" size={18} className="text-black/40" />
             </a>
           )}
+        </div>
+        <div className="atalhos no-scrollbar flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-1 pt-3 empty:hidden md:mx-auto md:grid md:max-w-[1400px] md:auto-rows-fr md:grid-cols-[repeat(auto-fit,minmax(300px,1fr))] md:gap-3 md:px-5 lg:px-8">
 
           {loyalty && (
-            <div className="rounded-2xl p-3.5 ring-1 ring-black/[0.06]" style={{ background: `color-mix(in srgb, ${color} 8%, var(--surface, white))` }}>
+            <div className="order-last rounded-2xl p-3.5 ring-1 ring-black/[0.06]" style={{ background: `color-mix(in srgb, ${color} 8%, var(--surface, white))` }}>
               <p className="flex items-center gap-2 fs-14.5 font-bold"><span style={{ color: "var(--accent-ink)" }}><Icon name="gift" size={18} /></span> {card?.ready ? t("loyaltyReady") : t("loyaltyTitle")}</p>
               <p className="mt-0.5 fs-13.5 text-black/65">
                 {card?.ready
@@ -616,18 +689,19 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
       {/* No celular: barra de categorias em cima. No computador: categorias à esquerda, pratos no meio e o pedido à direita. */}
       <div className={`lg:mx-auto lg:grid lg:max-w-[1400px] lg:gap-6 lg:px-8 ${paused || totem ? "lg:grid-cols-[230px_minmax(0,1fr)]" : "lg:grid-cols-[230px_minmax(0,1fr)] xl:grid-cols-[230px_minmax(0,1fr)_310px]"}`}>
       <nav className="barra-cats sticky top-0 z-10 border-b border-line bg-white/95 backdrop-blur lg:top-4 lg:mt-6 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto lg:border-0 lg:bg-transparent lg:backdrop-blur-none" aria-label="Categorias">
-        {searching ? (
-          <div className="flex items-center gap-2 px-5 py-2.5">
-            <label className="flex h-11 flex-1 items-center gap-2 rounded-full bg-[#efefeb] px-4">
+        {searching && (
+          <div className="flex items-center gap-2 px-5 py-2.5 lg:mb-2 lg:block lg:p-0 lg:text-right">
+            <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-[#efefeb] px-4">
               <Icon name="search" size={18} className="text-black/60" />
               <span className="sr-only">{t("search")}</span>
-              <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("searchPh")} className="h-full flex-1 bg-transparent text-base outline-none" enterKeyHint="search" />
+              <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("searchPh")} onKeyDown={(e) => { if (e.key === "Enter") { remember(); e.currentTarget.blur(); } if (e.key === "Escape") closeSearch(); }} className="h-full min-w-0 flex-1 bg-transparent text-base outline-none" enterKeyHint="search" />
+              {query && <button type="button" onClick={(e) => { setQuery(""); (e.currentTarget.parentElement?.querySelector("input") as HTMLInputElement)?.focus(); }} aria-label={t("clearSearch")} className="-mr-2.5 grid h-10 w-10 shrink-0 place-items-center rounded-full text-black/60"><Icon name="close" size={16} stroke={2.4} /></button>}
             </label>
-            <button onClick={() => { setSearching(false); setQuery(""); }} className="px-1 fs-14.5 font-semibold">{t("cancel")}</button>
+            <button onClick={() => closeSearch()} className="min-h-11 px-1 fs-14.5 font-semibold">{t("cancel")}</button>
           </div>
-        ) : (
-          <div className="flex items-center lg:flex-col lg:items-stretch">
-            <button onClick={() => setSearching(true)} aria-label={t("search")} className="ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-full lg:mb-2 lg:ml-0 lg:flex lg:w-full lg:justify-start lg:gap-2.5 lg:bg-[#efefeb] lg:px-4">
+        )}
+          <div className={`items-center lg:flex lg:flex-col lg:items-stretch ${searching ? "hidden" : "flex"}`}>
+            <button onClick={openSearch} aria-label={t("search")} className={`ml-2 h-11 w-11 shrink-0 place-items-center rounded-full ${searching ? "hidden" : "grid lg:flex"} lg:mb-2 lg:ml-0 lg:w-full lg:items-center lg:justify-start lg:gap-2.5 lg:bg-[#efefeb] lg:px-4`}>
               <Icon name="search" size={21} /><span aria-hidden className="hidden fs-14.5 font-semibold lg:inline">{t("search")}</span>
             </button>
             {groups.length > 3 && (
@@ -640,21 +714,20 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
                 </button>
               )}
               {tabs.map((t) => (
-                <button key={t.id} data-tab={t.id} onClick={() => goTo(t.id)} aria-current={activeCat === t.id || undefined} className={`aba inline-flex shrink-0 items-center gap-1.5 rounded-full py-2 pl-3 pr-3.5 fs-14 font-semibold transition-colors duration-200 lg:min-h-11 lg:gap-3 lg:rounded-xl lg:px-3.5 lg:text-left lg:fs-15 ${activeCat === t.id ? "bg-ink text-white" : "bg-[#efefeb] text-black/70 hover:bg-[#e6e6e1]"}`}>
+                <button key={t.id} data-tab={t.id} onClick={() => { if (!searching) return goTo(t.id); closeSearch(false); setTimeout(() => goTo(t.id), 60); }} aria-current={activeCat === t.id || undefined} className={`aba inline-flex shrink-0 items-center gap-1.5 rounded-full py-2 pl-3 pr-3.5 fs-14 font-semibold transition-colors duration-200 lg:min-h-11 lg:gap-3 lg:rounded-xl lg:px-3.5 lg:text-left lg:fs-15 ${activeCat === t.id ? "bg-ink text-white" : "bg-[#efefeb] text-black/70 hover:bg-[#e6e6e1]"}`}>
                   <Icon name={t.icon as IconName} size={16} stroke={1.9} />
                   {t.name}
                 </button>
               ))}
             </div>
           </div>
-        )}
       </nav>
 
-      <div className="min-w-0">
+      <div className={`min-w-0 ${searching ? "min-h-dvh" : ""}`}>
       {items.length === 0 && <p className="px-5 py-16 text-center text-black/55">{t("empty")}</p>}
 
-      {dietOpts.length > 0 && !results && (
-        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-5 pb-1 pt-4" role="group" aria-label={t("onlyShow")}>
+      {dietOpts.length > 0 && !results && !searching && (
+        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-5 pb-1 pt-3" role="group" aria-label={t("onlyShow")}>
           <span className="shrink-0 fs-13 font-semibold text-black/60">{t("onlyShow")}</span>
           {dietOpts.map((d) => (
             <button
@@ -671,7 +744,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
       )}
       {diet && !results && groups.length === 0 && <p className="px-5 py-12 text-center text-black/55">{t("noneDiet", { f: dietLabel.toLowerCase() })}</p>}
 
-      {round && !results && (
+      {round && !results && !searching && (
         <section className="animate-enter mx-5 mt-5 rounded-3xl p-4 ring-1 ring-black/[0.07]" style={{ background: `${color}12` }} aria-label={round.kind === "sobremesa" ? t("secondRound") : t("secondRoundDrink")}>
           <div className="flex items-center justify-between gap-3">
             <h2 className="fs-17 font-bold">{round.kind === "sobremesa" ? t("secondRound") : t("secondRoundDrink")}</h2>
@@ -685,14 +758,47 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
         </section>
       )}
 
-      {results ? (
+      {searching && !results ? (
+        <section className="animate-fade space-y-7 px-5 pt-5" aria-label={t("search")}>
+          {recent.length > 0 && (
+            <div>
+              <div className="flex items-center justify-between"><h2 className="fs-17 font-bold">{t("recentSearch")}</h2><button type="button" onClick={() => { setRecent([]); save(`gia:${K}:buscas`, []); }} className="min-h-10 fs-13.5 font-semibold text-black/60">{t("clearSearch")}</button></div>
+              <div className="mt-1.5 flex flex-wrap gap-2">{recent.map((q) => <button key={q} type="button" onClick={() => setQuery(q)} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-black/[0.06] px-3.5 fs-14.5 font-semibold"><Icon name="clock" size={15} /> {q}</button>)}</div>
+            </div>
+          )}
+          {featured.length > 0 && (
+            <div>
+              <h2 className="fs-17 font-bold">{t("featured")}</h2>
+              <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                {featured.slice(0, 5).map((i) => (
+                  <button key={i.id} type="button" onClick={() => setDetail(i)} className="flex min-w-0 items-center gap-3 rounded-2xl bg-white p-2 pr-3.5 text-left ring-1 ring-black/[0.07] active:scale-[0.99]">
+                    <Thumb item={i} icon={catIcon.get(i.category_id ?? "")} className="h-12 w-12 shrink-0 rounded-xl" />
+                    <span className="min-w-0 flex-1 truncate fs-15 font-semibold">{name(i)}</span>
+                    <span className="tnum fs-14 text-black/60">{brl(basePrice(i))}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div>
+            <h2 className="fs-17 font-bold">{t("allCats")}</h2>
+            <div className="mt-2.5 flex flex-wrap gap-2">{groups.map((g) => <button key={g.id} type="button" onClick={() => { closeSearch(false); setTimeout(() => goTo(g.id), 60); }} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-black/[0.06] px-4 fs-15 font-semibold"><Icon name={(CAT_ICON[g.icon] ?? "bowl") as IconName} size={17} /> {g.name}</button>)}</div>
+          </div>
+        </section>
+      ) : results ? (
         <section className="px-5 pt-5">
-          <p className="mb-1 fs-13.5 text-black/55">
-            {results.length === 0 ? t("noResults", { q: query.trim() }) : t("results", { n: results.length })}
+          <p className="mb-1 fs-13.5 text-black/55" role="status">
+            {results.length === 0 ? t("noResults", { q: query.trim() }) : results.length === 1 ? t("oneResult") : t("results", { n: results.length })}
           </p>
-          <div className={LISTA[vista]}>
+          {results.length === 0 && featured.length > 0 && (
+            <div className="mt-5">
+              <h2 className="mb-2.5 fs-17 font-bold">{t("tryThese")}</h2>
+              <div className="space-y-2">{featured.slice(0, 4).map((i) => <SuggestRow key={i.id} item={i} name={name(i)} color={color} t={t} onOpen={() => setDetail(i)} onAdd={(el) => addToCart(i.id, 1, "", false, false, el)} />)}</div>
+            </div>
+          )}
+          <div className={results.length ? LISTA[vista] : "hidden"}>
             {results.map((i) => (
-              <Row key={i.id} vista={vista} icon={catIcon.get(i.category_id ?? "")} item={i} lang={lang} t={t} sub={byId.get(i.substitute_id ?? "")} color={color} qty={qtyOf(i.id)} paused={paused} onOpen={() => setDetail(i)} onOpenSub={(x) => setDetail(x)} onAdd={(el) => addToCart(i.id, 1, "", false, false, el)} />
+              <Row key={i.id} vista={vista} icon={catIcon.get(i.category_id ?? "")} item={i} lang={lang} t={t} sub={byId.get(i.substitute_id ?? "")} color={color} qty={qtyOf(i.id)} paused={paused} onOpen={() => { remember(); setDetail(i); }} onOpenSub={(x) => setDetail(x)} onAdd={(el) => { remember(); addToCart(i.id, 1, "", false, false, el); }} />
             ))}
           </div>
         </section>
@@ -711,8 +817,8 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
                         {off > 0 && <span className="tnum absolute left-2 top-2 rounded-full bg-[#b3261e] px-2 py-1 fs-12.5 font-extrabold text-white shadow-sm">-{off}%</span>}
                         {i.model && <Chip3D label={t("in3d")} className="absolute bottom-2 right-2" />}
                       </span>
-                      <span className="mt-2 line-clamp-2 block fs-14.5 font-bold leading-tight">{name(i)}</span>
-                      {i.caption && <span className="mt-0.5 line-clamp-2 block fs-12.5 text-black/60">{i.caption}</span>}
+                      <span className="mt-2 line-clamp-2 fs-14.5 font-bold leading-tight">{name(i)}</span>
+                      {i.caption && <span className="mt-0.5 line-clamp-2 fs-12.5 text-black/60">{i.caption}</span>}
                       <span className="mt-0.5 flex items-baseline gap-1.5">
                         <span className="tnum fs-15 font-bold" style={{ color: "var(--accent-ink)" }}>{brl(basePrice(i))}</span>
                         <span className="tnum fs-12.5 text-black/55 line-through">{brl(i.price_cents)}</span>
@@ -749,7 +855,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
                       )}
                     </div>
                     <button onClick={() => setDetail(i)} className="block w-full text-left">
-                      <span className="mt-2 line-clamp-2 block pr-1 fs-14.5 font-bold leading-tight">{name(i)}</span>
+                      <span className="mt-2 line-clamp-2 pr-1 fs-14.5 font-bold leading-tight">{name(i)}</span>
                       <span className="tnum mt-0.5 block fs-14 font-semibold" style={{ color: "var(--accent-ink)" }}>{brl(basePrice(i))}</span>
                       {hist[i.id] > 0 && <span className="block fs-12.5 text-black/60">{t("orderedTimes", { n: hist[i.id] })}</span>}
                     </button>
@@ -769,7 +875,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
                       <Thumb item={i} icon={catIcon.get(i.category_id ?? "")} className="aspect-square w-full transition-transform duration-500 group-hover:scale-[1.04]" />
                       {i.model && <Chip3D label={t("in3d")} className="absolute left-2 top-2" />}
                     </span>
-                    <span className="mt-2 line-clamp-2 block fs-14.5 font-bold leading-tight">{name(i)}</span>
+                    <span className="mt-2 line-clamp-2 fs-14.5 font-bold leading-tight">{name(i)}</span>
                     <span className="tnum mt-0.5 block fs-14 font-semibold" style={{ color: "var(--accent-ink)" }}>{brl(basePrice(i))}</span>
                   </button>
                 ))}
@@ -787,7 +893,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
                     {i.model && <Chip3D label={t("in3d")} className="absolute left-2.5 top-2.5" />}
                     <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/45 to-transparent p-3 pt-10 text-white">
                       <span className="line-clamp-2 font-display fs-16 font-bold leading-tight">{name(i)}</span>
-                      {i.caption && <span className="mt-0.5 line-clamp-2 block fs-12.5 text-white/80">{i.caption}</span>}
+                      {i.caption && <span className="mt-0.5 line-clamp-2 fs-12.5 text-white/80">{i.caption}</span>}
                       <span className="tnum mt-0.5 block fs-14 font-semibold">{brl(basePrice(i))}</span>
                     </span>
                   </button>
@@ -818,8 +924,8 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
               <ul className="mt-2 min-h-0 flex-1 divide-y divide-line overflow-y-auto pr-px">
                 {cart.map((l, k) => { const it = byId.get(l.itemId), h = byId.get(l.half ?? ""); if (!it?.available || (l.half && !h?.available)) return null; return (
                   <li key={k} className="flex items-center gap-3 py-3">
-                    <span className="min-w-0 flex-1"><span className="line-clamp-2 block fs-14.5 font-semibold leading-tight">{lineName(it, h, lang)}</span><span className="tnum fs-13.5 text-black/60">{brl(unitOf(it, l.opts, h) * l.qty)}</span></span>
-                    <Stepper qty={l.qty} onChange={(q) => setCart((c) => (q < 1 ? c.filter((_, n) => n !== k) : c.map((x, n) => (n === k ? { ...x, qty: q } : x))))} />
+                    <span className="min-w-0 flex-1"><span className="line-clamp-2 fs-14.5 font-semibold leading-tight">{lineName(it, h, lang)}</span><span className="tnum fs-13.5 text-black/60">{brl(unitOf(it, l.opts, h) * l.qty)}</span></span>
+                    <Stepper qty={l.qty} onChange={(q) => (q < 1 ? removeLine(k) : setCart((c) => c.map((x, n) => (n === k ? { ...x, qty: q } : x))))} />
                   </li>
                 ); })}
               </ul>
@@ -835,8 +941,15 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
       </p>
 
       {/* Barra inferior: chamar, conta e o pedido, sempre no mesmo lugar e sem tampar os pratos */}
-      {(canCall || data.waiter || (!paused && count > 0)) && (
-        <div className={`fixed inset-x-0 bottom-0 z-20 mx-auto max-w-2xl border-t border-line bg-white/95 px-3 md:rounded-t-[24px] md:border-x lg:bottom-5 lg:w-fit lg:min-w-[300px] lg:rounded-[24px] lg:border-b lg:pb-2 lg:shadow-[0_18px_44px_-18px_rgba(23,32,51,0.5)] ${canCall || data.waiter ? "" : "xl:hidden"} pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur`}>
+      {(canCall || data.waiter || (!paused && count > 0) || (liveOn && topGone)) && (
+        <div className={`fixed inset-x-0 bottom-0 z-20 mx-auto max-w-2xl border-t border-line bg-white/95 px-3 md:rounded-t-[24px] md:border-x lg:bottom-5 lg:w-fit lg:min-w-[300px] lg:rounded-[24px] lg:border-b lg:pb-2 lg:shadow-[0_18px_44px_-18px_rgba(23,32,51,0.5)] ${canCall || data.waiter || (liveOn && topGone) ? "" : "xl:hidden"} pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur`}>
+          {liveOn && topGone && (
+            <a href={`/r/${slug}/pedido/${lastOrder!.id}`} className={`animate-enter flex min-h-10 items-center gap-2.5 px-2 fs-14 ${canCall || data.waiter || (!paused && count > 0) ? "mb-1.5 border-b border-line pb-1.5" : ""}`}>
+              <span aria-hidden className="relative grid h-3 w-3 shrink-0 place-items-center"><i className="absolute inset-0 animate-ping rounded-full opacity-50" style={{ background: color }} /><i className="h-2.5 w-2.5 rounded-full" style={{ background: color }} /></span>
+              <span className="min-w-0 flex-1 truncate"><b>#{lastOrder!.number} · {liveTitle(live!.status, live!.kind)}</b>{live!.ready ? <span className="text-black/60"> · {liveSub}</span> : null}</span>
+              <Icon name="right" size={16} className="text-black/45" />
+            </a>
+          )}
           <div className="flex items-center gap-1.5">
             {canCall && (
               <button onClick={() => setCallOpen(true)} aria-label={t("callAria")} className={`flex h-[52px] min-w-[56px] flex-col items-center justify-center gap-0.5 rounded-xl fs-12 font-semibold text-black/75 active:bg-black/[0.05] ${count > 0 && !paused ? "shrink-0 xl:flex-1" : "flex-1"}`}>
@@ -880,7 +993,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
             {groups.map((g) => (
               <button key={g.id} type="button" onClick={() => { setAllCats(false); setTimeout(() => goTo(g.id), 60); }} className="group relative overflow-hidden rounded-[22px] text-left transition active:scale-[0.98]">
                 <Thumb item={g.items.find((i) => i.image && i.photo_mode !== "none") ?? g.items[0]} icon={g.icon} className="aspect-[4/3] w-full" />
-                <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#000000d0] to-transparent p-3 pt-9 text-white"><span className="line-clamp-2 block font-display fs-17 font-bold leading-tight">{g.name}</span><span className="block fs-13 text-white/90">{(g.items.length === 1 ? t("oneItem") : t("nItems", { n: g.items.length }))}</span></span>
+                <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#000000d0] to-transparent p-3 pt-9 text-white"><span className="line-clamp-2 font-display fs-17 font-bold leading-tight">{g.name}</span><span className="block fs-13 text-white/90">{(g.items.length === 1 ? t("oneItem") : t("nItems", { n: g.items.length }))}</span></span>
               </button>
             ))}
           </div>
@@ -912,7 +1025,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
           onReset={() => {
             setCart([]); setDetail(null); setEditLine(null); setCartOpen(false); setBuildOpen(false); setCallOpen(false); setSearching(false); setQuery(""); setDiet(""); setBig(false); setTotemOrder(null); setLastOrder(null); setFavs([]); setHist({}); setCard(null); setLangState("pt");
             // o próximo cliente não pode ver nome, telefone nem pedidos de quem usou antes
-            for (const k of ["gia:customer", "gia:addr", "gia:lang", `gia:${K}:cart`, `gia:${K}:last`, `gia:${K}:hist`, `gia:${K}:fav`, `gia:${K}:round`]) try { localStorage.removeItem(k); } catch {}
+            setRecent([]); for (const k of ["gia:customer", "gia:addr", "gia:lang", `gia:${K}:cart`, `gia:${K}:last`, `gia:${K}:hist`, `gia:${K}:fav`, `gia:${K}:round`, `gia:${K}:buscas`, "gia:lang-em-uso"]) try { localStorage.removeItem(k); } catch {}
             window.scrollTo({ top: 0 });
           }}
         />
@@ -921,8 +1034,9 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
 
       {toast && (
         <div role="status" className="animate-pop fixed inset-x-0 top-4 z-50 mx-auto flex w-fit max-w-[88%] items-center gap-2 rounded-full bg-ink px-4 py-2.5 fs-14 font-semibold text-white shadow-lg">
-          <Icon name="check" size={16} stroke={2.4} />
+          {!undo && <Icon name="check" size={16} stroke={2.4} />}
           <span className="truncate">{toast}</span>
+          {undo && <button type="button" onClick={() => { undo(); setToast(""); setUndo(null); }} className="-my-2 -mr-2 min-h-10 shrink-0 rounded-full px-3 fs-14 font-bold underline underline-offset-2">{t("undo")}</button>}
         </div>
       )}
 
@@ -930,6 +1044,9 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
         <ItemSheet
           key={detail.id}
           item={byId.get(detail.id) ?? detail}
+          enter={side}
+          near={editLine ? {} : around(detail)}
+          onGo={(x, d) => { setSide(d); setDetail(x); }}
           lang={lang}
           t={t}
           color={color}
@@ -966,12 +1083,13 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
           initial={editLine && editLine.line.itemId === detail.id ? { qty: editLine.line.qty, notes: editLine.line.notes, picks: editLine.line.opts, half: editLine.line.half } : undefined}
           onClose={() => {
             setDetail(null);
+            setSide("");
             if (editLine) {
               setEditLine(null);
               setCartOpen(true);
             }
           }}
-          onOpen={(x) => { setEditLine(null); setDetail(x); }}
+          onOpen={(x) => { setEditLine(null); setSide(""); setDetail(x); }}
           onAddPair={(id) => addToCart(id, 1, "", false, true)}
           halves={items.filter((o) => podeMeio(byId.get(detail.id) ?? detail, o, !!categories.find((c) => c.id === detail.category_id)?.half))}
           sizes={((byId.get(detail.id) ?? detail).sizes ?? []).map((id) => byId.get(id)!).filter((x) => x?.model)}
@@ -989,6 +1107,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
             }
             addToCart(detail.id, qty, notes, false, false, null, opts ?? {}, half);
             setDetail(null);
+            setSide("");
           }}
         />
       )}
@@ -1040,6 +1159,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
           color={color}
           cart={cart}
           setCart={setCart}
+          onRemove={removeLine}
           byId={byId}
           suggestions={suggestFor(lines.map((l) => l.itemId), 3)}
           onAddSuggestion={(id) => addToCart(id, 1, "", false, true)}
@@ -1097,6 +1217,12 @@ const LISTA: Record<Vista, string> = {
   foto: "mt-4 grid gap-8 md:grid-cols-2 md:gap-x-5",
 };
 
+/** Barrinha das etapas do pedido (recebido, preparo, pronto, entregue). */
+function Andamento({ status, color }: { status: string; color: string }) {
+  const k = status === "novo" ? 1 : status === "preparo" ? 2 : 3;
+  return <span aria-hidden className="mt-2 grid grid-cols-4 gap-1">{[1, 2, 3, 4].map((n) => <i key={n} className={`h-1.5 rounded-full ${n === k ? "animate-pulse" : ""}`} style={{ background: n <= k ? color : "rgb(127 127 127 / .25)" }} />)}</span>;
+}
+
 function Row({ item: i, lang, t, sub, color, qty, paused, onOpen, onOpenSub, onAdd, icon, vista = "lista" }: { vista?: Vista; item: MenuItem; lang: Lang; t: T; sub?: MenuItem; color: string; qty: number; paused: boolean; onOpen: () => void; onOpenSub: (x: MenuItem) => void; onAdd: (el: Element) => void; icon?: string }) {
   const { name, description } = tr(i, lang);
   const noPhoto = i.photo_mode === "none";
@@ -1125,7 +1251,7 @@ function Row({ item: i, lang, t, sub, color, qty, paused, onOpen, onOpenSub, onA
       <div className="relative min-w-0">
         <button onClick={onOpen} className={`group block w-full text-left ${i.available ? "" : "opacity-55"} ${sem ? "pr-14" : ""}`}>
           {!sem && <span className={`relative block overflow-hidden ${foto ? "rounded-[26px]" : "rounded-[20px]"}`}><Thumb item={i} icon={icon} className={`${forma} w-full transition-transform duration-500 group-hover:scale-[1.03]`} />{i.model && <Chip3D label={t("in3d")} className="absolute left-2.5 top-2.5" />}</span>}
-          <span className={`block ${sem ? "" : "mt-3"} ${foto ? "sm:flex sm:items-baseline sm:justify-between sm:gap-4" : ""}`}><span className={`line-clamp-3 block font-display font-bold leading-tight ${foto ? "fs-21" : "fs-16"}`}>{name}</span>{foto && <span className="mt-1 block shrink-0 sm:mt-0"><PriceTag item={i} color={color} t={t} /></span>}</span>
+          <span className={`block ${sem ? "" : "mt-3"} ${foto ? "sm:flex sm:items-baseline sm:justify-between sm:gap-4" : ""}`}><span className={`line-clamp-3 font-display font-bold leading-tight ${foto ? "fs-21" : "fs-16"}`}>{name}</span>{foto && <span className="mt-1 block shrink-0 sm:mt-0"><PriceTag item={i} color={color} t={t} /></span>}</span>
           {(i.caption || description) && <span className={`mt-1 block leading-snug text-black/60 ${foto ? "line-clamp-2 fs-15" : "line-clamp-2 fs-13.5"}`}>{foto ? description || i.caption : i.caption || description}</span>}
           <span className="mt-2 flex flex-wrap items-center gap-1.5">{!foto && <PriceTag item={i} color={color} t={t} />}{selos(foto ? 3 : 1)}</span>
         </button>
@@ -1143,7 +1269,7 @@ function Row({ item: i, lang, t, sub, color, qty, paused, onOpen, onOpenSub, onA
             {!noPhoto && <span className="relative shrink-0"><Thumb item={i} icon={icon} art={0.8} className="h-[78px] w-[78px] rounded-full" />{i.model && <Chip3D label={t("in3d")} className="absolute -bottom-1 left-1/2 -translate-x-1/2" />}</span>}
             <span className="min-w-0 flex-1">
               <span className="block font-display fs-19 font-bold leading-tight">{name}</span>
-              {(description || i.caption) && <span className="mt-1 line-clamp-2 block fs-14 leading-snug text-black/60">{description || i.caption}</span>}
+              {(description || i.caption) && <span className="mt-1 line-clamp-2 fs-14 leading-snug text-black/60">{description || i.caption}</span>}
               <span className="mt-1.5 flex flex-wrap items-center gap-1.5"><PriceTag item={i} color={color} t={t} />{selos(1)}</span>
             </span>
           </button>
@@ -1158,8 +1284,8 @@ function Row({ item: i, lang, t, sub, color, qty, paused, onOpen, onOpenSub, onA
         <button onClick={onOpen} className={`flex min-w-0 flex-1 gap-3.5 text-left ${noPhoto ? "pr-12" : ""}`}>
           <span className="min-w-0 flex-1">
             <span className="block font-display fs-17 font-bold leading-snug">{name}</span>
-            {i.caption && <span className="mt-0.5 line-clamp-3 block fs-13.5 font-semibold leading-snug" style={{ color: `color-mix(in srgb, var(--accent-ink) 85%, var(--ink-mix, #172033))` }}>{i.caption}</span>}
-            {description && <span className="mt-1 line-clamp-2 block fs-14 leading-snug text-black/60">{description}</span>}
+            {i.caption && <span className="mt-0.5 line-clamp-2 fs-13.5 font-semibold leading-snug text-black/75">{i.caption}</span>}
+            {description && <span className="mt-1 line-clamp-2 fs-14 leading-snug text-black/60">{description}</span>}
             <span className="mt-2 flex flex-wrap items-center gap-1.5">
               <PriceTag item={i} color={color} t={t} />
               {!i.available && <Pill tone="warn">{i.off_day ? t("onlyDays", { d: nomesDosDias(i.week_days ?? [], lang) }) : t("soldOut")}</Pill>}
@@ -1216,6 +1342,8 @@ function SuggestRow({ item, name, color, t, onOpen, onAdd }: { item: MenuItem; n
   );
 }
 
+const ACAO = "flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl bg-black/[0.05] px-1 text-center fs-12.5 font-semibold leading-tight text-black/75 transition active:scale-[0.97] disabled:opacity-50";
+
 function ItemSheet({
   item,
   lang,
@@ -1224,6 +1352,9 @@ function ItemSheet({
   paused,
   sub,
   goesWith,
+  enter,
+  near,
+  onGo,
   halves,
   sizes,
   onCompare,
@@ -1252,6 +1383,10 @@ function ItemSheet({
   paused: boolean;
   sub?: MenuItem;
   goesWith: MenuItem[];
+  enter: "" | "next" | "prev";
+  /** prato anterior e próximo da mesma parte do cardápio */
+  near: { prev?: MenuItem; next?: MenuItem };
+  onGo: (x: MenuItem, d: "next" | "prev") => void;
   /** sabores para fazer meio a meio com este */
   halves: MenuItem[];
   sizes: MenuItem[];
@@ -1308,6 +1443,9 @@ function ItemSheet({
     if (half && !priced.ok) return setHalfErr(priced.error);
     onAdd(qty, notes.trim(), priced.ok ? priced.picks : {}, half?.id);
   }
+  // o 3D é a estrela: ocupa mais tela onde cabe
+  const [alto] = useState(() => (window.innerWidth >= 768 ? Math.round(Math.min(460, window.innerHeight * 0.52)) : Math.round(Math.min(350, Math.max(270, window.innerHeight * 0.38)))));
+  const swipe = useRef<{ x: number; y: number } | null>(null);
   const [shooting, setShooting] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   // recados rápidos para a cozinha, conforme o tipo do prato
@@ -1324,12 +1462,13 @@ function ItemSheet({
   const allergens = [...new Set([...(item.allergens ?? []), ...(half?.allergens ?? [])])];
   const knows = item.allergens_known && (!half || half.allergens_known);
   return (
-    <Sheet onClose={onClose} label={name}>
-      <div className="overflow-y-auto">
-        <div className="relative">
+    <Sheet onClose={onClose} label={name} wide enter={enter}>
+      <CloseButton onClick={onClose} className="absolute right-5 top-5 z-10 !hidden md:!grid" />
+      <div className="overflow-y-auto md:grid md:min-h-0 md:flex-1 md:grid-cols-[1.08fr_1fr] md:overflow-hidden">
+        <div className="relative md:overflow-y-auto md:pb-4">
           {both3d && view === "3d" ? (
             <div ref={stage} className="p-3 pb-0">
-              {join.m ? <DishViewer key={join.m.glb} model={join.m} alt={`${name} / ${tr(half!, lang).name}`} color={color} height={300} hideDims hot orbit="0deg 50deg 94%" surface={surface} showArButton={!totem} onEvent={onTrack} arText={{ searching: t("arSearching"), hint: t("arHint"), drag: t("arDrag"), top: t("viewTop"), side: t("viewSide"), close: t("viewClose"), inside: t("inside") }} /> : <Montando t={t} err={join.err} />}
+              {join.m ? <DishViewer key={join.m.glb} model={join.m} alt={`${name} / ${tr(half!, lang).name}`} color={color} height={alto} lang={lang} hideDims hot orbit="0deg 50deg 94%" surface={surface} showArButton={!totem} onEvent={onTrack} arText={{ searching: t("arSearching"), hint: t("arHint"), drag: t("arDrag"), top: t("viewTop"), side: t("viewSide"), close: t("viewClose"), inside: t("inside") }} /> : <Montando t={t} err={join.err} />}
             </div>
           ) : item.model && view === "3d" ? (
             <div ref={stage} className="p-3 pb-0">
@@ -1340,7 +1479,8 @@ function ItemSheet({
                 poster={item.image || undefined}
                 alt={name}
                 color={color}
-                height={300}
+                height={alto}
+                lang={lang}
                 onEvent={onTrack}
                 hideDims
                 arItems={arItems}
@@ -1357,20 +1497,20 @@ function ItemSheet({
           ) : item.photo_mode === "none" ? (
             <div className="h-[76px]" />
           ) : (
-            <Thumb item={item} art={0.62} className="h-72 w-full" />
+            <Thumb item={item} art={0.62} className="h-72 w-full md:m-3 md:h-[calc(100%-1.5rem)] md:w-[calc(100%-1.5rem)] md:rounded-2xl" />
           )}
-          <CloseButton onClick={onClose} className="absolute right-5 top-5 z-10 shadow-sm" />
+          <CloseButton onClick={onClose} className="absolute right-5 top-5 z-10 shadow-sm md:hidden" />
           <button
             key={String(fav)}
             onClick={onFav}
             aria-pressed={fav}
             aria-label={fav ? t("unfav") : t("fav")}
-            className={`absolute right-[4.75rem] top-5 z-10 grid h-11 w-11 place-items-center rounded-full bg-white shadow-sm ring-1 ring-black/10 transition-transform active:scale-90 ${fav ? "animate-bump" : ""}`}
+            className={`absolute right-[4.75rem] top-5 z-10 md:right-5 grid h-11 w-11 place-items-center rounded-full bg-white shadow-sm ring-1 ring-black/10 transition-transform active:scale-90 ${fav ? "animate-bump" : ""}`}
             style={fav ? { color } : undefined}
           >
             <Icon name="heart" size={20} filled={fav} />
           </button>
-          <button onClick={onShare} aria-label={t("share")} className="absolute right-[8.5rem] top-5 z-10 grid h-11 w-11 place-items-center rounded-full bg-white shadow-sm ring-1 ring-black/10 active:scale-90">
+          <button onClick={onShare} aria-label={t("share")} className="absolute right-[8.5rem] top-5 z-10 md:right-[4.75rem] grid h-11 w-11 place-items-center rounded-full bg-white shadow-sm ring-1 ring-black/10 active:scale-90">
             <Icon name="share" size={19} />
           </button>
           {item.model && item.image && (
@@ -1380,9 +1520,21 @@ function ItemSheet({
             </div>
           )}
         </div>
-        <div className="space-y-5 p-5">
+        <div
+          className="space-y-5 p-5 md:overflow-y-auto md:pt-7"
+          onTouchStart={(e) => { swipe.current = (e.target as Element).closest(".no-scrollbar, input, textarea") ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
+          onTouchEnd={(e) => {
+            const s0 = swipe.current;
+            swipe.current = null;
+            if (!s0) return;
+            const dx = e.changedTouches[0].clientX - s0.x, dy = e.changedTouches[0].clientY - s0.y;
+            if (Math.abs(dx) < 80 || Math.abs(dy) > 45) return;
+            const go = dx < 0 ? near.next : near.prev;
+            if (go) onGo(go, dx < 0 ? "next" : "prev");
+          }}
+        >
           <div>
-            <div className="flex items-start justify-between gap-4">
+            <div className="flex items-start justify-between gap-4 md:pr-14">
               <h3 className="fs-24 font-extrabold leading-tight">{half ? nomeMeio(name, tr(half, lang).name) : name}</h3>
               <div className="shrink-0 pt-1 text-right">
                 <p className="tnum font-display fs-20 font-bold" style={{ color: "var(--accent-ink)" }}>{brl(half ? Math.floor((basePrice(item) + basePrice(half)) / 2) : basePrice(item))}</p>
@@ -1403,20 +1555,22 @@ function ItemSheet({
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
               <Pill>{t("servesLong", { n: item.serves, p: item.serves === 1 ? t("person") : t("people") })}</Pill>
               {item.tags.map((tag) => <TagPill key={tag} tag={tag} />)}
+            </div>
+            <div className="mt-3.5 flex gap-1.5 empty:hidden">
               {!half && sizes.map((o) => (
-                <button key={o.id} type="button" onClick={() => onCompare(o)} aria-label={`${t("cmpWith")} ${tr(o, lang).name}`} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-black/[0.06] px-3 fs-13 font-semibold text-black/75">
-                  <Icon name="ruler" size={15} stroke={2} /> {sizes.length === 1 ? t("cmp") : `${t("cmpWith")} ${tr(o, lang).name}`}
+                <button key={o.id} type="button" onClick={() => onCompare(o)} aria-label={`${t("cmpWith")} ${tr(o, lang).name}`} className={ACAO}>
+                  <Icon name="ruler" size={19} stroke={1.9} /> {t("cmp")}
                 </button>
               )).slice(0, 1)}
               {item.model && !half && view === "3d" && !totem && (
-                <button type="button" disabled={shooting} onClick={async () => { const el = stage.current?.querySelector<HTMLElement>("model-viewer"); if (!el) return; setShooting(true); await onPhoto(el); setShooting(false); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-black/[0.06] px-3 fs-13 font-semibold text-black/75 disabled:opacity-50">
-                  <Icon name="image" size={15} stroke={2} /> {t("sendPhoto")}
+                <button type="button" disabled={shooting} onClick={async () => { const el = stage.current?.querySelector<HTMLElement>("model-viewer"); if (!el) return; setShooting(true); await onPhoto(el); setShooting(false); }} className={ACAO}>
+                  <Icon name="image" size={19} stroke={1.9} /> {t("sendPhoto")}
                 </button>
               )}
               {onInvite && !half && (
-                <button type="button" onClick={onInvite} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-black/[0.06] px-3 fs-13 font-semibold text-black/75"><Icon name="users" size={15} stroke={2} /> {t("inviteBtn")}</button>
+                <button type="button" onClick={onInvite} className={ACAO}><Icon name="users" size={19} stroke={1.9} /> {t("inviteBtn")}</button>
               )}
-              <Ouvir lang={lang} t={t} text={[name, item.caption, description, brl(basePrice(item)), allergens.length ? t("contains", { list: allergens.map((a) => allergenLabel(a, lang)).join(", ") }) : ""].filter(Boolean).join(". ")} />
+              <Ouvir className={ACAO} lang={lang} t={t} text={[name, item.caption, description, brl(basePrice(item)), allergens.length ? t("contains", { list: allergens.map((a) => allergenLabel(a, lang)).join(", ") }) : ""].filter(Boolean).join(". ")} />
             </div>
           </div>
 
@@ -1432,7 +1586,7 @@ function ItemSheet({
                     {halves.map((h) => (
                       <button key={h.id} type="button" role="radio" aria-checked={h.id === halfId} onClick={() => { setHalfId(h.id); setHalfErr(""); if (item.model && h.model) { setView("3d"); setTimeout(() => stage.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); } }} className="w-[104px] shrink-0 overflow-hidden rounded-2xl bg-white text-left ring-1 ring-black/10" style={h.id === halfId ? { boxShadow: `0 0 0 2.5px ${color}` } : undefined}>
                         <Thumb item={h} className="aspect-square w-full" />
-                        <span className="block px-2 py-1.5"><span className="line-clamp-2 block fs-12.5 font-semibold leading-tight">{tr(h, lang).name}</span><span className="tnum block fs-12.5 text-black/60">{brl(basePrice(h))}</span></span>
+                        <span className="block px-2 py-1.5"><span className="line-clamp-2 fs-12.5 font-semibold leading-tight">{tr(h, lang).name}</span><span className="tnum block fs-12.5 text-black/60">{brl(basePrice(h))}</span></span>
                       </button>
                     ))}
                   </div>
@@ -1531,9 +1685,20 @@ function ItemSheet({
               </div>
             </div>
           )}
+
+          {(near.prev || near.next) && (
+            <nav aria-label={t("otherDishes")} className="grid grid-cols-2 gap-2.5 border-t border-line pt-5">
+              {(["prev", "next"] as const).map((d) => { const x = near[d]; return x ? (
+                <button key={d} type="button" onClick={() => onGo(x, d)} aria-label={`${t(d === "prev" ? "prevDish" : "nextDish")}: ${tr(x, lang).name}`} className={`flex min-w-0 items-center gap-2.5 rounded-2xl p-2 ring-1 ring-black/[0.08] transition active:scale-[0.98] ${d === "next" ? "col-start-2 flex-row-reverse text-right" : "text-left"}`}>
+                  <Thumb item={x} className="h-12 w-12 shrink-0 rounded-xl" />
+                  <span className="min-w-0 flex-1"><span className="block fs-12.5 text-black/60">{t(d === "prev" ? "prevDish" : "nextDish")}</span><span className="line-clamp-2 fs-13.5 font-semibold leading-tight">{tr(x, lang).name}</span></span>
+                </button>
+              ) : null; })}
+            </nav>
+          )}
         </div>
       </div>
-      <div className="flex items-center gap-3 border-t border-line bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="flex items-center gap-3 border-t border-line bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:[&>button]:max-w-[420px] md:[&>div]:ml-auto">
         {paused ? (
           <p className="flex-1 py-2 text-center fs-14 text-black/60">{t("pausedShort")}</p>
         ) : item.available ? (
@@ -1606,6 +1771,7 @@ function CartSheet(props: {
   color: string;
   cart: CartLine[];
   setCart: React.Dispatch<React.SetStateAction<CartLine[]>>;
+  onRemove: (idx: number) => void;
   byId: Map<string, MenuItem>;
   suggestions: MenuItem[];
   onAddSuggestion: (id: string) => void;
@@ -1698,6 +1864,7 @@ function CartSheet(props: {
   const visible = cart.map((l, idx) => ({ l, idx, it: byId.get(l.itemId) })).filter((x) => x.it?.available && (!x.l.half || byId.get(x.l.half)?.available));
 
   function setQty(idx: number, q: number) {
+    if (q < 1) return props.onRemove(idx);
     setCart((c) => c.map((l, i) => (i === idx ? { ...l, qty: Math.min(50, q) } : l)).filter((l) => l.qty > 0));
   }
 
@@ -1783,7 +1950,7 @@ function CartSheet(props: {
           <CloseButton onClick={props.onClose} />
         </div>
         <div className="flex-1 space-y-5 overflow-y-auto p-5">
-          {visible.length === 0 && <p className="py-6 text-center text-black/55">{t("cartEmpty")}</p>}
+          {visible.length === 0 && <div className="py-6 text-center"><p className="text-black/60">{t("cartEmpty")}</p><button type="button" onClick={props.onClose} className="btn-ghost mt-4 h-11 px-5">{t("seeMenu")}</button></div>}
           <div className="divide-y divide-line">
             {visible.map(({ l, idx, it }) => (
               <div key={idx} className="flex items-center gap-3 py-3 first:pt-0">
@@ -1802,6 +1969,7 @@ function CartSheet(props: {
                 <Stepper qty={l.qty} onChange={(q) => setQty(idx, q)} />
               </div>
             ))}
+            {visible.length > 0 && <button type="button" onClick={props.onClose} className="flex min-h-12 w-full items-center gap-2 pt-1 fs-15 font-semibold" style={{ color: "var(--accent-ink)" }}><Icon name="plus" size={17} stroke={2.4} /> {t("addMore")}</button>}
           </div>
 
           {props.onSeeAll && (

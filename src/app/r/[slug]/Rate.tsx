@@ -3,8 +3,10 @@
 // mandar só quem gostou); quem não gostou pode, além disso, contar só para o restaurante.
 import { useState } from "react";
 import { api } from "@/lib/client";
+import { useFrases } from "./frases";
 
 export default function Rate({ slug, id, initial = 0, color, name, title = "Como está a sua experiência?" }: { slug: string; id: string; initial?: number; color: string; name: string; title?: string }) {
+  const [L] = useFrases();
   const [stars, setStars] = useState(initial);
   const [sent, setSent] = useState(initial > 0);
   const [comment, setComment] = useState("");
@@ -22,9 +24,9 @@ export default function Rate({ slug, id, initial = 0, color, name, title = "Como
     setBusy(false);
   }
   return (
-    <section className="animate-enter mt-7 rounded-2xl p-4 ring-1 ring-black/10" aria-label="Avaliar">
-      <h3 className="fs-16 font-bold">{sent && stars >= 4 ? "Obrigado!" : title}</h3>
-      <div className="mt-2 flex gap-1.5" role="radiogroup" aria-label="Nota de 1 a 5">
+    <section className="animate-enter mt-7 rounded-2xl p-4 ring-1 ring-black/10" aria-label={L(title)}>
+      <h3 className="fs-16 font-bold">{sent && stars >= 4 ? L("Obrigado!") : L(title)}</h3>
+      <div className="mt-2 flex gap-1.5" role="radiogroup" aria-label={L("Nota de 1 a 5")}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button
             key={n}
@@ -46,15 +48,15 @@ export default function Rate({ slug, id, initial = 0, color, name, title = "Como
       </div>
       {sent && stars > 0 && stars <= 3 && !told && (
         <div className="mt-3">
-          <label className="label" htmlFor="fb">O que podemos melhorar? Só o restaurante vê.</label>
+          <label className="label" htmlFor="fb">{L("O que podemos melhorar? Só o restaurante vê.")}</label>
           <textarea id="fb" className="input" rows={2} maxLength={600} value={comment} onChange={(e) => setComment(e.target.value)} />
-          <button disabled={busy || !comment.trim()} onClick={() => send(stars, comment.trim())} className="btn-dark mt-2 h-10 px-4">Enviar comentário</button>
+          <button disabled={busy || !comment.trim()} onClick={() => send(stars, comment.trim())} className="btn-dark mt-2 h-10 px-4">{L("Enviar comentário")}</button>
         </div>
       )}
-      {told && <p className="mt-3 fs-14 text-black/65">Recebemos o seu comentário. Obrigado por contar.</p>}
+      {told && <p className="mt-3 fs-14 text-black/65">{L("Recebemos o seu comentário. Obrigado por contar.")}</p>}
       {sent && stars > 0 && review && (
         <a href={review} target="_blank" rel="noopener" className={`mt-3 h-11 w-full ${stars >= 4 ? "btn-dark" : "btn-ghost"}`}>
-          Avaliar o {name} no Google
+          {L("Avaliar o {n} no Google", { n: name })}
         </a>
       )}
     </section>

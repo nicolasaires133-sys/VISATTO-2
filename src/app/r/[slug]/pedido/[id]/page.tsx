@@ -1,7 +1,7 @@
 "use client";
 // Acompanhamento do pedido: o cliente vê em que etapa está, sem precisar perguntar ao garçom.
 import { use, useEffect, useRef, useState } from "react";
-import { readable, readableOnDark } from "@/lib/color";
+import { readable } from "@/lib/color";
 import Link from "next/link";
 import { api } from "@/lib/client";
 import Icon from "@/components/Icon";
@@ -9,7 +9,10 @@ import { brl, PAYMENT_LABEL } from "@/lib/format";
 import Igual from "../../Igual";
 import Rate from "../../Rate";
 import Stamps from "../../Stamps";
-import { save, useBigText, useMenuTheme } from "../../parts";
+import Topo, { casaProps } from "../../Topo";
+import EmEspera from "../../EmEspera";
+import { useFrases } from "../../frases";
+import { mini, save, useBigText, useMenuTheme } from "../../parts";
 
 const STEPS = {
   mesa: [
@@ -92,6 +95,9 @@ export default function Pedido({ params }: { params: Promise<{ slug: string; id:
   const [d, setD] = useState<any>(null);
   useMenuTheme(d?.restaurant?.menu_theme);
   useBigText();
+  const [L, lang] = useFrases();
+  const [, tick] = useState(0);
+  useEffect(() => { const x = setInterval(() => tick((n) => n + 1), 30_000); return () => clearInterval(x); }, []);
   const [err, setErr] = useState("");
   const [copied, setCopied] = useState(false);
   const lastStatus = useRef("");
@@ -108,7 +114,7 @@ export default function Pedido({ params }: { params: Promise<{ slug: string; id:
           const st = x.order.status;
           if (lastStatus.current && lastStatus.current !== st && (st === "pronto" || st === "saiu")) readyAlert();
           lastStatus.current = st;
-          document.title = st === "pronto" || st === "saiu" ? `✓ Pedido #${x.order.number} pronto` : `Pedido #${x.order.number}`;
+          document.title = st === "pronto" || st === "saiu" ? `✓ Pedido #${x.order.number}` : `Pedido #${x.order.number}`;
           if (["entregue", "cancelado"].includes(x.order.status)) clearInterval(t);
         })
         .catch((e) => !stop && setErr(e.status === 404 ? "Pedido não encontrado." : "sem-conexao"));
@@ -127,8 +133,8 @@ export default function Pedido({ params }: { params: Promise<{ slug: string; id:
     return (
       <main className="grid min-h-dvh place-items-center bg-white p-6 text-center">
         <div>
-          <h1 className="text-2xl font-extrabold">{err}</h1>
-          <Link href={`/r/${slug}`} className="btn-ghost mt-5">Voltar ao cardápio</Link>
+          <h1 className="text-2xl font-extrabold">{L(err)}</h1>
+          <Link href={`/r/${slug}`} className="btn-ghost mt-5">{L("Voltar ao cardápio")}</Link>
         </div>
       </main>
     );
@@ -162,101 +168,87 @@ export default function Pedido({ params }: { params: Promise<{ slug: string; id:
     } catch {}
   }
 
+  const ready = eta ? new Date(o.created_at).getTime() + eta.minutes * 60_000 : 0;
+  const left = ready ? Math.ceil((ready - Date.now()) / 60_000) : 0;
+  const pratos = o.items.filter((it: any, i: number, all: any[]) => it.has3d && all.findIndex((x) => x.item_id === it.item_id) === i);
+  const casa = casaProps(r);
+
   return (
-    <main className="mx-auto min-h-dvh max-w-md bg-white px-5 pb-10 pt-8" style={{ ["--accent-light" as any]: color, ["--accent-dark" as any]: readableOnDark(color) }}>
-      <p className="fs-13.5 font-semibold text-black/55">
-        {r.name} · {ch === "mesa" ? `Mesa ${o.table_label}` : o.pickup ? "Retirada no local" : "Entrega"}
-      </p>
-      <div className="mt-1 flex items-baseline justify-between gap-3">
-        <h1 className="fs-15 font-bold text-black/70">Pedido #{o.number}</h1>
-        <span className="tnum fs-13.5 text-black/60">enviado às {hhmm(o.created_at)}</span>
-      </div>
-
-      <section aria-live="polite" className="mt-5">
-        <span
-          className="grid h-14 w-14 place-items-center rounded-2xl text-white"
-          style={{ background: cancelled ? "#7f1d1d" : done ? "#2f7d4f" : "#172033" }}
-        >
-          <Icon name={cancelled ? "close" : done ? "check" : o.status === "saiu" ? "bike" : "clock"} size={28} stroke={2} />
-        </span>
-        <h2 className="mt-4 fs-28 font-extrabold leading-[1.1]">{h[ch]}</h2>
-        {h.sub[ch] && <p className="mt-2 fs-15.5 leading-relaxed text-black/65">{h.sub[ch]}</p>}
-        {eta && !cancelled && (
-          <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#efefeb] px-3.5 py-2 fs-14.5">
-            <Icon name="clock" size={16} />
-            <span>
-              {kind === "delivery" ? "Chega" : "Fica pronto"} por volta das <b className="tnum">{hhmm(new Date(new Date(o.created_at).getTime() + eta.minutes * 60000).toISOString())}</b>
-              <span className="text-black/60"> · previsão</span>
-            </span>
-          </p>
+    <main {...casa} className="mx-auto min-h-dvh max-w-md bg-white pb-10 md:max-w-xl">
+      <Topo r={r} back={back} backLabel={L("Voltar ao cardápio")} sub={`${ch === "mesa" ? L("Mesa {n}", { n: o.table_label }) : L(o.pickup ? "Retirada no local" : "Entrega")}, ${L("enviado às {h}", { h: hhmm(o.created_at) })}`} right={<h1 className="shrink-0 fs-15 font-bold">{L("Pedido #{n}", { n: o.number })}</h1>}>
+        <section aria-live="polite" key={o.status} className="animate-enter mt-7">
+          <h2 className="text-balance fs-31 font-extrabold leading-[1.06]">{L(h[ch])}</h2>
+          {h.sub[ch] && <p className="mt-2 fs-15.5 leading-snug">{L(h.sub[ch])}</p>}
+          {eta && !cancelled && (
+            <p className="mt-4 flex w-fit items-center gap-3 rounded-2xl px-4 py-2.5 fs-15 font-semibold leading-snug" style={{ background: "rgb(0 0 0 / .24)" }}>
+              <Icon name="clock" size={20} className="shrink-0" />
+              <span><span className="tnum block">{L(kind === "delivery" ? "Chega por volta das {h}" : "Fica pronto por volta das {h}", { h: hhmm(new Date(ready).toISOString()) })}</span>
+              <span className="tnum block font-normal">{left > 0 ? L("faltam uns {n} min", { n: left }) : L("a qualquer momento")}</span></span>
+            </p>
+          )}
+        </section>
+        {!cancelled && (
+          <ol className="mt-6 grid grid-cols-4" aria-label={L("Etapas do pedido")}>
+            {steps.map((s, i) => {
+              const reached = i <= current;
+              return (
+                <li key={s.key} className="relative flex flex-col items-center text-center" aria-current={i === current ? "step" : undefined}>
+                  {i > 0 && <span className="absolute right-1/2 top-[12px] h-1 w-full rounded-full transition-colors duration-500" style={{ background: reached ? "#fff" : "rgb(0 0 0 / .28)" }} />}
+                  <span className="relative z-[1] grid h-7 w-7 place-items-center rounded-full transition-colors duration-500" style={{ background: reached ? "#fff" : color, color, boxShadow: reached ? undefined : "inset 0 0 0 3px rgb(0 0 0 / .28)" }}>
+                    {i < current || done ? <Icon name="check" size={15} stroke={3} /> : i === current ? <span className="h-2.5 w-2.5 animate-pulse rounded-full" style={{ background: color }} /> : null}
+                  </span>
+                  <span className="mt-1.5 fs-12.5 font-semibold">{L(s.label)}</span>
+                </li>
+              );
+            })}
+          </ol>
         )}
-      </section>
-
-      {!cancelled && (
-        <ol className="mt-7 grid grid-cols-4" aria-label="Etapas do pedido">
-          {steps.map((s, i) => {
-            const reached = i <= current;
-            return (
-              <li key={s.key} className="relative flex flex-col items-center text-center" aria-current={i === current ? "step" : undefined}>
-                {i > 0 && <span className="absolute right-1/2 top-[11px] h-[3px] w-full rounded-full" style={{ background: reached ? color : "#e6e4de" }} />}
-                <span
-                  className="relative z-[1] grid h-6 w-6 place-items-center rounded-full text-white ring-4 ring-white"
-                  style={{ background: reached ? color : "#d9d6cf" }}
-                >
-                  {i < current || done ? <Icon name="check" size={13} stroke={3} /> : i === current ? <span className="h-2 w-2 animate-pulse rounded-full bg-white" /> : null}
-                </span>
-                <span className={`mt-2 fs-12.5 font-semibold ${reached ? "text-ink" : "text-black/60"}`}>{s.label}</span>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-
+      </Topo>
+      <div className="px-5">
       {err === "sem-conexao" && (
         <p role="status" className="mt-5 flex gap-2 rounded-xl bg-amber-50 px-3 py-2.5 fs-14 text-amber-950">
           <Icon name="alert" size={18} className="mt-0.5" />
-          Sem conexão agora. Assim que voltar, esta tela se atualiza sozinha.
+          {L("Sem conexão agora. Assim que voltar, esta tela se atualiza sozinha.")}
         </p>
       )}
+
+      {["novo", "preparo"].includes(o.status) && pratos.length > 0 && <EmEspera slug={slug} pratos={pratos} color={color} L={L} lang={lang} />}
 
       {o.pickup && r.address && !cancelled && !done && (
         <section className="mt-7 flex gap-3 rounded-2xl bg-[#efefeb] p-4">
           <Icon name="pin" size={20} className="mt-0.5 shrink-0" />
           <div className="min-w-0">
-            <h3 className="fs-16 font-bold">Onde buscar</h3>
+            <h3 className="fs-16 font-bold">{L("Onde buscar")}</h3>
             <p className="mt-0.5 fs-14.5 text-black/70">{r.address}</p>
-            <a className="mt-1.5 inline-block fs-14 font-semibold underline underline-offset-2" style={{ color: "var(--accent-ink)" }} href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${r.name} ${r.address}`)}`} target="_blank" rel="noopener">Abrir no mapa</a>
+            <a className="mt-1.5 inline-block fs-14 font-semibold underline underline-offset-2" style={{ color: "var(--accent-ink)" }} href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${r.name} ${r.address}`)}`} target="_blank" rel="noopener">{L("Abrir no mapa")}</a>
           </div>
         </section>
       )}
 
       {o.payment === "pix" && r.pix_key && !cancelled && (
         <section className="mt-7 rounded-2xl bg-[#efefeb] p-4">
-          <h3 className="fs-16 font-bold">Pague com Pix</h3>
+          <h3 className="fs-16 font-bold">{L("Pague com Pix")}</h3>
           <p className="mt-1 fs-14 text-black/65">
-            {r.pix_code ? (
-              <>Copie o código e cole no app do seu banco em <b>Pix copia e cola</b>. O valor de <b className="tnum text-ink">{brl(o.total_cents)}</b> já vem preenchido{r.pix_name ? <> para <b className="text-ink">{r.pix_name}</b></> : null}.</>
-            ) : (
-              <>Copie a chave, pague <b className="tnum text-ink">{brl(o.total_cents)}</b> no app do seu banco e mostre o comprovante {o.pickup ? "na retirada" : "na entrega"}.</>
-            )}
+            {L(r.pix_code ? "Copie o código e cole no app do seu banco, em Pix copia e cola. O valor de {v} já vem preenchido." : "Copie a chave, pague {v} no app do seu banco e mostre o comprovante.", { v: brl(o.total_cents) })}{r.pix_code && r.pix_name ? <b className="block text-ink">{r.pix_name}</b> : null}
           </p>
           {r.pix_code && <PixQr code={r.pix_code} />}
           <div className="mt-3 flex items-center gap-2 rounded-xl bg-white p-2 pl-3.5 ring-1 ring-black/10">
             <span className="min-w-0 flex-1 truncate font-mono fs-13 text-black/70">{r.pix_code || r.pix_key}</span>
             <button onClick={copyPix} className="btn-dark h-10 shrink-0 px-3.5 fs-14">
               <Icon name={copied ? "check" : "copy"} size={16} />
-              {copied ? "Copiado" : r.pix_code ? "Copiar código" : "Copiar"}
+              {L(copied ? "Copiado" : r.pix_code ? "Copiar código" : "Copiar")}
             </button>
           </div>
         </section>
       )}
 
       <section className="mt-7">
-        <h3 className="fs-16 font-bold">Seu pedido</h3>
+        <h3 className="fs-18 font-bold">{L("Seu pedido")}</h3>
         <ul className="mt-2 divide-y divide-line fs-15">
           {o.items.map((it: any, i: number) => (
-            <li key={i} className="flex justify-between gap-3 py-2.5">
-              <span>
+            <li key={i} className="flex items-center gap-3 py-2.5">
+              {it.image && <img src={mini(it.image)} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-xl object-cover" />}
+              <span className="min-w-0 flex-1">
                 <b className="tnum">{it.qty}x</b> {it.name}
                 {it.notes ? <span className="block fs-13.5 text-black/55">{it.notes}</span> : null}
               </span>
@@ -266,25 +258,25 @@ export default function Pedido({ params }: { params: Promise<{ slug: string; id:
         </ul>
         <div className="mt-1 space-y-1.5 border-t border-line pt-3 fs-15">
           {ch === "delivery" && (
-            <div className="flex justify-between text-black/65"><span>Entrega</span><span className="tnum">{o.delivery_fee_cents ? brl(o.delivery_fee_cents) : "Grátis"}</span></div>
+            <div className="flex justify-between text-black/65"><span>{L("Entrega")}</span><span className="tnum">{o.delivery_fee_cents ? brl(o.delivery_fee_cents) : L("Grátis")}</span></div>
           )}
           {o.discount_cents > 0 && (
-            <div className="flex justify-between text-emerald-800"><span>Cupom {o.coupon_code}</span><span className="tnum">-{brl(o.discount_cents)}</span></div>
+            <div className="flex justify-between text-emerald-800"><span>{L("Cupom {c}", { c: o.coupon_code })}</span><span className="tnum">-{brl(o.discount_cents)}</span></div>
           )}
-          <div className="flex justify-between font-display fs-19 font-bold"><span>Total</span><span className="tnum">{brl(o.total_cents)}</span></div>
+          <div className="flex justify-between font-display fs-19 font-bold"><span>{L("Total")}</span><span className="tnum">{brl(o.total_cents)}</span></div>
           {o.payment && (
             <p className="fs-14 text-black/60">
-              Pagamento: {PAYMENT_LABEL[o.payment] ?? o.payment}
-              {o.payment === "dinheiro" && o.change_for_cents > 0 ? ` (troco para ${brl(o.change_for_cents)})` : ""}
+              {L("Pagamento: {p}", { p: L(PAYMENT_LABEL[o.payment] ?? o.payment) })}
+              {o.payment === "dinheiro" && o.change_for_cents > 0 ? ` (${L("troco para {v}", { v: brl(o.change_for_cents) })})` : ""}
             </p>
           )}
-          {ch === "mesa" && <p className="fs-14 text-black/60">Você paga ao fechar a conta, pelo celular ou com a equipe.</p>}
+          {ch === "mesa" && <p className="fs-14 text-black/60">{L("Você paga ao fechar a conta, pelo celular ou com a equipe.")}</p>}
         </div>
       </section>
 
       {d.after?.length > 0 && (
-        <section className="mt-7 rounded-2xl bg-[#efefeb] p-4" aria-label="Sobremesas">
-          <h3 className="fs-16 font-bold">Que tal uma sobremesa?</h3>
+        <section className="mt-7 rounded-2xl bg-[#efefeb] p-4" aria-label={L("Que tal uma sobremesa?")}>
+          <h3 className="fs-16 font-bold">{L("Que tal uma sobremesa?")}</h3>
           <div className="mt-3 space-y-2">
             {d.after.map((x: any) => (
               <Link key={x.id} href={`${back}${back.includes("?") ? "&" : "?"}prato=${x.id}`} className="flex items-center gap-3 rounded-xl bg-white p-2 pr-3.5">
@@ -298,10 +290,10 @@ export default function Pedido({ params }: { params: Promise<{ slug: string; id:
       )}
 
       {loyalty && (
-        <section className="mt-7 rounded-2xl p-4 ring-1 ring-black/10" aria-label="Cartão fidelidade">
-          <h3 className="fs-16 font-bold">{loyalty.ready ? "Cartão completo! Seu prêmio está liberado" : "Cartão fidelidade"}</h3>
+        <section className="mt-7 rounded-2xl p-4 ring-1 ring-black/10" aria-label={L("Cartão fidelidade")}>
+          <h3 className="fs-16 font-bold">{L(loyalty.ready ? "Cartão completo! Seu prêmio está liberado" : "Cartão fidelidade")}</h3>
           <p className="mt-1 fs-14 text-black/60">
-            {loyalty.ready ? `Peça à equipe: ${loyalty.reward}.` : `Este pedido vira selo quando for entregue. Com ${loyalty.goal} selos você ganha ${loyalty.reward}.`}
+            {loyalty.ready ? L("Peça à equipe: {r}.", { r: loyalty.reward }) : L("Este pedido vira selo quando for entregue. Com {g} selos você ganha {r}.", { g: loyalty.goal, r: loyalty.reward })}
           </p>
           <Stamps n={loyalty.stamps} goal={loyalty.goal} color={color} />
         </section>
@@ -331,24 +323,25 @@ export default function Pedido({ params }: { params: Promise<{ slug: string; id:
             className="btn h-[52px] w-full fs-16 text-white"
             style={{ background: color }}
           >
-            <Icon name="bag" size={19} /> Pedir de novo
+            <Icon name="bag" size={19} /> {L("Pedir de novo")}
           </button>
         ) : null}
         <Link href={back} className={done || cancelled ? "btn-ghost h-12" : "btn h-[52px] w-full fs-16 text-white"} style={done || cancelled ? undefined : { background: color }}>
-          {done || cancelled ? "Ver o cardápio" : "Pedir mais alguma coisa"}
+          {L(done || cancelled ? "Ver o cardápio" : "Pedir mais alguma coisa")}
         </Link>
         {ch === "mesa" && o.table_label && !cancelled && (
           <Link href={`/r/${slug}/conta?mesa=${encodeURIComponent(o.table_label)}`} className="btn-ghost h-12">
-            <Icon name="receipt" size={18} /> Ver a conta e pagar
+            <Icon name="receipt" size={18} /> {L("Ver a conta e pagar")}
           </Link>
         )}
         {r.whatsapp && (
           <a className="btn-ghost h-12" href={`https://wa.me/55${r.whatsapp.replace(/^55/, "")}?text=${encodeURIComponent(`Olá! Sobre meu pedido #${o.number}`)}`}>
-            Falar com o restaurante no WhatsApp
+            {L("Falar com o restaurante no WhatsApp")}
           </a>
         )}
       </div>
-      {!done && !cancelled && <p className="mt-5 text-center fs-12.5 text-black/60">Esta tela se atualiza sozinha. Pode deixar aberta.</p>}
+      {!done && !cancelled && <p className="mt-5 text-center fs-12.5 text-black/60">{L("Esta tela se atualiza sozinha. Pode deixar aberta.")}</p>}
+      </div>
     </main>
   );
 }
