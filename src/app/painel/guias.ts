@@ -16,6 +16,34 @@ export type Guia = {
 
 export const GUIAS: Guia[] = [
   {
+    id: "divulgar-prato",
+    titulo: "Criar uma arte para o Instagram",
+    resumo: "Escolha um prato e baixe o post pronto, com preço e QR.",
+    passos: [
+      "Abra Divulgar e toque no prato. Só aparecem os pratos com foto ou 3D.",
+      "Escolha o formato (Post, Story ou Quadrado), o estilo e a chamada.",
+      "Toque em Baixar imagem. No celular, também dá para tocar em Compartilhar e mandar direto.",
+    ],
+    href: "/painel/divulgar",
+    acao: "Abrir Divulgar",
+    tela: "cardapio",
+    minutos: 1,
+  },
+  {
+    id: "wifi-cliente",
+    titulo: "Mostrar o Wi-Fi para a mesa",
+    resumo: "O cliente copia a senha pelo cardápio, sem perguntar para ninguém.",
+    passos: [
+      "Em Configurações, procure Wi-Fi para o cliente.",
+      "Escreva o nome da rede e a senha. Use uma rede só de clientes, separada da do caixa.",
+      "Salve. Quem abrir o cardápio pelo QR da mesa vê o botão Wi-Fi no topo.",
+    ],
+    href: "/painel/config",
+    acao: "Abrir Configurações",
+    tela: "config",
+    minutos: 1,
+  },
+  {
     id: "importar-lista",
     titulo: "Montar o cardápio colando a lista",
     resumo: "Cole os pratos do WhatsApp, do Word ou de uma planilha.",

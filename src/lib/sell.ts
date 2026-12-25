@@ -46,9 +46,9 @@ const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 /** Descobre o tipo de uma categoria pelo nome (Bebidas, Sobremesas, Entradas...). */
 export function categoryKind(name: string): Kind {
   const n = norm(name);
-  if (/bebid|drink|suco|refri|cervej|chope|vinho|cafe|caf[eé]s|cha[s]?\b|coquet|agua|soda|milk ?shake|smoothie|dose/.test(n)) return "bebida";
+  if (/bebid|drink|suco|refri|cervej|chope|vinho|\bcafes?\b|cha[s]?\b|coquet|agua|soda|milk ?shake|smoothie|dose/.test(n)) return "bebida";
   if (/sobremesa|doce|dessert|sorvete|gelato|torta|bolo|acai/.test(n)) return "sobremesa";
-  if (/entrad|petisc|porc|aperitiv|antepast|tira.?gost|salada|sopa|caldo|starter/.test(n)) return "entrada";
+  if (/entrad|cafeteria|petisc|porc|aperitiv|antepast|tira.?gost|salada|sopa|caldo|starter/.test(n)) return "entrada";
   return "principal";
 }
 

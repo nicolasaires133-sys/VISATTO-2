@@ -13,6 +13,8 @@ import ScanScene from "./home/ScanScene";
 import Story, { type StoryStep } from "./home/Story";
 import PanelShowcase from "./home/PanelShowcase";
 import FinalDish from "./home/FinalDish";
+import Prova from "./home/Prova";
+import Calculadora from "./home/Calculadora";
 import Contato from "./home/Contato";
 import { PLANS } from "@/lib/plans";
 
@@ -26,7 +28,7 @@ const story: StoryStep[] = [
   },
   {
     img: "/landing/cli-prato.webp",
-    alt: "Pizza calabresa em 3D na tela do prato, com o botão Adicionar",
+    alt: "Feijoada em 3D na tela do prato, com os botões Ver na minha mesa e Adicionar",
     title: "Gira o prato e vê na mesa antes de pedir.",
     text: "Cada prato com 3D tem o botão Ver na mesa. Junto, o cardápio sugere o que combina: a bebida, a sobremesa, a porção.",
     points: ["iPhone e Android, sem aplicativo", "Sugestões do que combina, na hora de adicionar", "Favoritos guardados no celular do cliente"],
@@ -51,6 +53,7 @@ const groups = [
   {
     t: "Vender mais",
     items: [
+      ["Mesa montada em um toque", "O cliente diz quantas pessoas são e recebe entrada, pratos, bebidas e sobremesa."],
       ["Sugestões na hora certa", "“Combina com” ao adicionar e antes de enviar o pedido."],
       ["Destaques por horário", "Almoço mostra o executivo; a noite, as pizzas e o vinho."],
       ["Cartão fidelidade", "Um selo por pedido. O prêmio é você quem escolhe."],
@@ -75,6 +78,7 @@ const groups = [
       ["Conta da mesa e Pix", "O dinheiro cai direto na sua conta, sem comissão."],
       ["Lucro de cada prato", "O que destacar, onde subir o preço e o que rever."],
       ["Cardápio em papel", "A folha A4 sai pronta, com os preços de agora."],
+      ["Artes para o Instagram", "Escolha o prato e a imagem sai pronta, com preço e QR."],
       ["QR code de cada mesa", "Pronto para imprimir, com o número já marcado."],
       ["Painel no seu celular", "Instala como app, sem loja, e funciona no caixa."],
     ],
@@ -116,6 +120,8 @@ export default function Home() {
       <ARScene />
 
       <Gallery />
+
+      <Prova />
 
       {/* o caminho completo do cliente, em telas reais */}
       <section id="cliente" className="relative scroll-mt-16 py-24 md:py-36">
@@ -170,6 +176,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <Calculadora />
 
       {/* preços */}
       <section id="precos" className="relative scroll-mt-16 py-24 md:py-32">

@@ -331,6 +331,11 @@ CREATE TABLE IF NOT EXISTS app_errors (
 );
 CREATE INDEX IF NOT EXISTS app_errors_at ON app_errors(created_at DESC);
 
+-- v15: Wi-Fi da casa (aparece só para quem abre pelo QR da mesa) e meta de vendas do dia
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS wifi_name TEXT DEFAULT '';
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS wifi_pass TEXT DEFAULT '';
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS daily_goal_cents INTEGER DEFAULT 0;
+
 -- v2: número do pedido único por restaurante
 CREATE UNIQUE INDEX IF NOT EXISTS orders_rest_number ON orders(restaurant_id, number);
 `;

@@ -20,6 +20,7 @@ const NAV = [
   { href: "/painel/estoque", label: "Pratos de hoje", short: "Pratos", icon: "bowl", group: "Dia a dia", mobileHidden: true },
   { href: "/painel/qrcodes", label: "QR codes e links", short: "QR codes", icon: "qr", group: "Dia a dia" },
   { href: "/painel/cupons", label: "Cupons", short: "Cupons", icon: "tag", group: "Dia a dia", mobileHidden: true },
+  { href: "/painel/divulgar", label: "Divulgar", short: "Divulgar", icon: "image", group: "Dia a dia", mobileHidden: true },
   { href: "/painel/imprimir", label: "Cardápio em papel", short: "Papel", icon: "printer", group: "Dia a dia", mobileHidden: true },
   { href: "/painel/importar", label: "Importar cardápio", short: "Importar", icon: "upload", group: "Dia a dia", mobileHidden: true },
   { href: "/painel/insights", label: "Resultados", short: "Resultados", icon: "chart", group: "Acompanhar" },

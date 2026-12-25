@@ -48,6 +48,9 @@ export default function Config() {
     pix_name: r.pix_name || "",
     pix_city: r.pix_city || "",
     menu_theme: (r.menu_theme as string) || "claro",
+    wifi_name: r.wifi_name || "",
+    wifi_pass: r.wifi_pass || "",
+    daily_goal: r.daily_goal_cents ? (r.daily_goal_cents / 100).toFixed(2).replace(".", ",") : "",
   });
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -75,6 +78,9 @@ export default function Config() {
           service_pct: f.service_pct,
           delivery_zones: f.zones.filter((z: { name: string }) => z.name.trim()).map((z: { name: string; fee: string }) => ({ name: z.name, fee: z.fee })),
           free_delivery_cents: f.free_delivery || "0",
+          wifi_name: f.wifi_name,
+          wifi_pass: f.wifi_pass,
+          daily_goal_cents: f.daily_goal || "0",
           loyalty: { on: f.l_on, goal: f.l_goal, min_cents: f.l_min, reward: f.l_reward },
         },
       });
@@ -228,6 +234,31 @@ export default function Config() {
       </section>
 
       <HoursEditor h={(f as any).hours ?? DEFAULT_HOURS} onChange={(hours) => set({ hours })} />
+
+      <section className="card space-y-4 p-5">
+        <h2 className="text-[18px] font-extrabold">Wi-Fi para o cliente</h2>
+        <p className="text-[14px] text-black/60">Quem abre o cardápio pelo QR da mesa vê o botão Wi-Fi e copia a senha, sem perguntar para a equipe.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="c-wifi">Nome da rede</label>
+            <input id="c-wifi" className="input" maxLength={40} value={f.wifi_name} onChange={(e) => set({ wifi_name: e.target.value })} placeholder="Ex.: Cantina Clientes" />
+          </div>
+          <div>
+            <label className="label" htmlFor="c-wifi-s">Senha do Wi-Fi</label>
+            <input id="c-wifi-s" className="input" maxLength={70} autoComplete="off" value={f.wifi_pass} onChange={(e) => set({ wifi_pass: e.target.value })} placeholder="Vazio se a rede é aberta" />
+          </div>
+        </div>
+        <p className="text-[13px] text-black/60">Use uma rede separada para clientes, não a do caixa: quem tiver o link da mesa consegue ver a senha.</p>
+      </section>
+
+      <section className="card space-y-4 p-5">
+        <h2 className="text-[18px] font-extrabold">Meta de vendas do dia</h2>
+        <div>
+          <label className="label" htmlFor="c-metadia">Quanto quer vender por dia (R$)</label>
+          <input id="c-metadia" className="input max-w-44" inputMode="decimal" value={f.daily_goal} onChange={(e) => set({ daily_goal: e.target.value })} placeholder="Ex.: 3.000,00" />
+          <p className="mt-1.5 text-[13px] text-black/60">Só você vê. A barra aparece na tela de Pedidos. Deixe vazio para não usar.</p>
+        </div>
+      </section>
 
       <section className="card space-y-4 p-5">
         <h2 className="text-[18px] font-extrabold">Cartão fidelidade</h2>

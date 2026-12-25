@@ -10,6 +10,8 @@ import Icon from "@/components/Icon";
 import { isIOS, prepareIosXr, type IosXr } from "@/lib/iosAr";
 import { readable } from "@/lib/color";
 import { liteGlb } from "@/lib/demoModels";
+import { isHot } from "@/lib/quente";
+import { brl } from "@/lib/format";
 
 declare module "react" {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -31,10 +33,16 @@ function isMobile() {
   return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
 }
 
+// acabamento da cena (vapor, nitidez, pouso na mesa): entra junto com o visualizador, só quando há 3D na tela
+type Cena = typeof import("@/lib/cena3d");
+let cena: Cena | null = null;
+export const cena3d = () => cena;
+export const LUZ = "/luz/estudio-2.hdr";
+
 let loader: Promise<unknown> | null = null;
 export function loadModelViewer() {
   // no iPhone, o SDK do Variant Launch precisa entrar antes do model-viewer (ele vê a câmera na hora em que carrega)
-  if (!loader) loader = prepareIosXr().then(() => import("@google/model-viewer")).then((m) => {
+  if (!loader) loader = prepareIosXr().then(() => Promise.all([import("@google/model-viewer"), import("@/lib/cena3d").then((c) => (cena = c)).catch(() => null)])).then(([m]) => {
     // abre os arquivos leves (geometria comprimida); o decodificador fica no nosso próprio site
     (m.ModelViewerElement as any).meshoptDecoderLocation = "/luz/meshopt-1.js";
     return m;
@@ -55,6 +63,10 @@ async function canUseLite() {
   }
 }
 
+/** Um prato que dá para trazer para a mesa sem sair da câmera. */
+export type ArDish = { id: string; name: string; price_cents?: number; glb: string; image?: string; canAdd?: boolean };
+const AR_TEXT = { searching: "Procurando a mesa...", hint: "Aponte para a mesa e mova o celular devagar", drag: "Arraste para mudar de lugar", add: "Adicionar", added: "No pedido", others: "Ver outro prato aqui", loading: "Trazendo o prato...", top: "De cima", side: "De lado", close: "De perto" };
+
 export default function DishViewer({
   model,
   poster,
@@ -74,6 +86,12 @@ export default function DishViewer({
   onArAction,
   quickOpen = false,
   autoOpen = false,
+  hot,
+  arItems,
+  arId,
+  onArAdd,
+  onArExit,
+  arText,
 }: {
   model: DishModel;
   poster?: string;
@@ -97,6 +115,15 @@ export default function DishViewer({
   onArAction?: () => void;
   /** o botão abre a câmera direto, sem a janela de dicas */
   quickOpen?: boolean;
+  /** prato quente: sai vapor (se não disser, decide pelo nome) */
+  hot?: boolean;
+  /** dentro da câmera: outros pratos para trocar sem sair, e o que fazer ao adicionar ou ao voltar */
+  arItems?: ArDish[];
+  arId?: string;
+  onArAdd?: (id: string) => void;
+  onArExit?: (id: string) => void;
+  /** textos da câmera no idioma do cliente */
+  arText?: Partial<typeof AR_TEXT>;
   /** tenta abrir a câmera sozinho assim que o prato carrega (página do App Clip) */
   autoOpen?: boolean;
 }) {
@@ -111,10 +138,32 @@ export default function DishViewer({
   const [arMsg, setArMsg] = useState("");
   const [tips, setTips] = useState(false);
   const [touched, setTouched] = useState(false);
+  // primeiro o convite para girar; depois, os botões de ângulo no mesmo lugar
+  const [angles, setAngles] = useState(false);
+  useEffect(() => {
+    if (!loaded) return;
+    const t = setTimeout(() => setAngles(true), 3200);
+    return () => clearTimeout(t);
+  }, [loaded]);
   const [qr, setQr] = useState("");
   // câmera aberta (WebXR): enquanto procura a mesa, o prato fica escondido e aparece um círculo de bolinhas
   const [arSearching, setArSearching] = useState(false);
   const [iosXr, setIosXr] = useState<IosXr | null>(null);
+  const txt = { ...AR_TEXT, ...arText };
+  // dentro da câmera: qual prato está na mesa e o que já foi para o pedido
+  const [arOn, setArOn] = useState(false);
+  const [placed, setPlaced] = useState(false);
+  const [swapping, setSwapping] = useState(false);
+  const [onTable, setOnTable] = useState(arId ?? "");
+  const [arAdded, setArAdded] = useState<string[]>([]);
+  const onTableRef = useRef(onTable);
+  onTableRef.current = onTable;
+  const onArExitRef = useRef(onArExit);
+  onArExitRef.current = onArExit;
+  const current = arItems?.find((x) => x.id === onTable);
+  const heat = (id: string, name: string) => (id === (arId ?? "") && hot !== undefined ? hot : isHot(name));
+  const heatRef = useRef(false);
+  heatRef.current = heat(onTable, current?.name ?? arTitle ?? alt);
   const autoTried = useRef(false);
   const logged = useRef(false);
   const onArActionRef = useRef(onArAction);
@@ -147,6 +196,8 @@ export default function DishViewer({
       setLoaded(true);
       setCanAR(Boolean(el.canActivateAR));
       playOnce(el);
+      setSwapping(false);
+      cena?.finish(el, { hot: heatRef.current, dark });
       // o modo de AR é escolhido de forma assíncrona; confere de novo em seguida
       for (const ms of [300, 1000, 2500]) timers.push(setTimeout(() => setCanAR(Boolean(el.canActivateAR)), ms));
       if (!logged.current) {
@@ -179,7 +230,7 @@ export default function DishViewer({
     const reveal = (delay: number) => {
       fades.forEach(clearTimeout);
       fades.length = 0;
-      fades.push(setTimeout(() => { setAlpha(1); setArSearching(false); }, delay));
+      fades.push(setTimeout(() => { setAlpha(1); setArSearching(false); setPlaced(true); cena?.land(el); }, delay));
     };
     const onAr = (e: any) => {
       const s = e.detail?.status;
@@ -190,6 +241,8 @@ export default function DishViewer({
       }
       if (s === "session-started") {
         setArMsg("");
+        setArOn(true);
+        setPlaced(false);
         try {
           setAlpha(0);
           setArSearching(true);
@@ -204,8 +257,11 @@ export default function DishViewer({
       }
       if (s === "not-presenting") {
         setArSearching(false);
+        setArOn(false);
+        setPlaced(false);
         fades.forEach(clearTimeout);
         try { setAlpha(1); } catch {}
+        onArExitRef.current?.(onTableRef.current);
       }
     };
     el.addEventListener("load", onLoad);
@@ -217,7 +273,9 @@ export default function DishViewer({
     const onQL = () => onArActionRef.current?.();
     el.addEventListener("quick-look-button-tapped", onQL);
     if (el.loaded) onLoad();
+    const still = heatRef.current ? cena?.keepMoving(el) : undefined;
     return () => {
+      still?.();
       timers.forEach(clearTimeout);
       fades.forEach(clearTimeout);
       el.removeEventListener("load", onLoad);
@@ -227,7 +285,7 @@ export default function DishViewer({
       el.removeEventListener("camera-change", onCam);
       el.removeEventListener("quick-look-button-tapped", onQL);
     };
-  }, [ready, onEvent, src, model.glb]);
+  }, [ready, onEvent, src, model.glb, dark]);
 
   // iPhone no Safari: abre o App Clip do Variant Launch numa página só do prato, com a câmera própria
   const launchIos = iosXr?.status === "launch-required" && Boolean(iosXr.getLaunchUrl);
@@ -254,6 +312,22 @@ export default function DishViewer({
     } catch {
       setArMsg("Não foi possível abrir a câmera.");
     }
+  }
+
+  /** troca o prato que está na mesa, com a câmera aberta */
+  function swap(d: ArDish) {
+    if (d.id === onTable || swapping) return;
+    setSwapping(true);
+    setOnTable(d.id);
+    canUseLite().then((ok) => setSrc(ok ? liteGlb(d.glb) : d.glb));
+  }
+  /** enquadramentos prontos, para olhar o prato por cima, de lado e de perto */
+  function look(orbit: string) {
+    const el = ref.current;
+    if (!el) return;
+    setTouched(true);
+    el.autoRotate = false;
+    el.cameraOrbit = orbit;
   }
 
   const dims = formatDims(model.dims);
@@ -299,7 +373,7 @@ export default function DishViewer({
 
   return (
     <div>
-      <div className="relative overflow-hidden rounded-2xl" style={{ height, background: background ?? "radial-gradient(115% 85% at 50% 36%, #ffffff 0%, #f2f2ef 42%, #dfdfd8 100%)" }}>
+      <div className="relative overflow-hidden rounded-2xl" style={{ height, background: background ?? "radial-gradient(90% 60% at 50% 30%, #fbf6ee 0%, #efe6d9 46%, #cdbfac 100%)" }}>
         {ready && src && !failed && (
           <model-viewer
             ref={ref}
@@ -323,8 +397,8 @@ export default function DishViewer({
             max-camera-orbit="auto 88deg auto"
             shadow-intensity="1"
             shadow-softness="0.9"
-            environment-image="/luz/estudio-1.hdr"
-            exposure="1"
+            environment-image={LUZ}
+            exposure="1.04"
             loading="eager"
             reveal="auto"
             style={{ width: "100%", height: "100%", background: "transparent", ["--poster-color" as any]: "transparent" }}
@@ -338,8 +412,30 @@ export default function DishViewer({
                     <i key={i} style={{ transform: `rotate(${i * 36}deg) translateY(-26px)`, animationDelay: `${(i - 10) * 0.1}s` }} />
                   ))}
                 </span>
-                <p className="ar-searching-t">Carregando...</p>
-                <p className="ar-searching-s">Aponte para a mesa e mova o celular devagar</p>
+                <p className="ar-searching-t">{txt.searching}</p>
+                <p className="ar-searching-s">{txt.hint}</p>
+              </div>
+            )}
+            {arOn && placed && (
+              <div className="ar-bar interactive">
+                <p className="ar-drag" role="status">{swapping ? txt.loading : txt.drag}</p>
+                {arItems && arItems.length > 1 && (
+                  <div className="ar-strip" role="group" aria-label={txt.others}>
+                    {arItems.map((d) => (
+                      <button key={d.id} type="button" aria-pressed={d.id === onTable} aria-label={d.name} onClick={() => swap(d)}>
+                        {d.image ? <img src={d.image} alt="" /> : <Icon name="cube" size={22} />}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="ar-card">
+                  <span className="ar-card-t"><b>{current?.name ?? arTitle ?? alt}</b>{(current?.price_cents || arSubtitle) && <span>{current?.price_cents ? brl(current.price_cents) : arSubtitle}</span>}</span>
+                  {current?.canAdd && onArAdd && (
+                    arAdded.includes(onTable)
+                      ? <span className="ar-ok"><Icon name="check" size={17} stroke={2.6} /> {txt.added}</span>
+                      : <button type="button" className="ar-add" style={{ background: color }} onClick={() => { onArAdd(onTable); setArAdded((a) => [...a, onTable]); navigator.vibrate?.(10); }}>{txt.add}</button>
+                  )}
+                </div>
               </div>
             )}
           </model-viewer>
@@ -357,11 +453,18 @@ export default function DishViewer({
             Não foi possível carregar o 3D deste prato.
           </div>
         )}
-        {loaded && !touched && !dark && !hideHint && (
+        {loaded && !touched && !angles && !dark && !hideHint && (
           <span className="pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/90 px-3 py-1.5 fs-12 font-semibold text-black/70">
             <Icon name="rotate" size={14} />
             Gire com o dedo
           </span>
+        )}
+        {loaded && !dark && !hideHint && (touched || angles) && (
+          <div className="animate-fade absolute bottom-2.5 left-1/2 flex -translate-x-1/2 rounded-full bg-white/90 p-1 text-[#172033] shadow-sm ring-1 ring-black/10">
+            {([["top", "0deg 4deg 100%"], ["side", "20deg 84deg 96%"], ["close", "35deg 58deg 62%"]] as const).map(([k, o]) => (
+              <button key={k} type="button" onClick={() => look(o)} className="min-h-9 whitespace-nowrap rounded-full px-3 fs-12.5 font-semibold transition-colors hover:bg-black/5 active:bg-black/10">{txt[k]}</button>
+            ))}
+          </div>
         )}
       </div>
 

@@ -3,7 +3,7 @@ import { cache } from "react";
 import { after } from "next/server";
 import { notFound } from "next/navigation";
 import CustomerApp from "./CustomerApp";
-import { publicMenu } from "@/lib/menu";
+import { publicMenu, wifiOf } from "@/lib/menu";
 import { ensureDemoOnce, DEMO_SLUG } from "@/lib/demo";
 
 export const dynamic = "force-dynamic";
@@ -61,5 +61,6 @@ export default async function Page(props: Props) {
   }
   if (!menu) notFound();
   const mesa = String(sp.mesa ?? "").slice(0, 20);
-  return <CustomerApp slug={slug} mesa={mesa} modo={sp.modo ?? ""} prato={sp.prato ?? ""} equipe={sp.equipe === "1" && !!mesa} initial={JSON.parse(JSON.stringify(menu))} />;
+  const wifi = mesa && menu.restaurant.dine_in_enabled ? await wifiOf(slug) : null;
+  return <CustomerApp wifi={wifi} slug={slug} mesa={mesa} modo={sp.modo ?? ""} prato={sp.prato ?? ""} equipe={sp.equipe === "1" && !!mesa} initial={JSON.parse(JSON.stringify(menu))} />;
 }

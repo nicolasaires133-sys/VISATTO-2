@@ -13,12 +13,13 @@ import { couponDiscount, type Coupon } from "@/lib/coupons";
 import { openState, readHours } from "@/lib/hours";
 import { addressProblem, deliveryQuote, EMPTY_ADDRESS, formatAddress, readAddress, zoneKey, type Address } from "@/lib/delivery";
 import { brl, PAYMENT_LABEL, type CartLine, type Category, type PublicItem as MenuItem, type PublicRestaurant } from "@/lib/format";
-import { CAT_ICON, Chip3D, CloseButton, useMenuTheme, leavingPage, Pill, useBigText, save, Sheet, Stepper, store, TagPill, Thumb } from "./parts";
+import { CAT_ICON, Chip3D, CloseButton, useMenuTheme, leavingPage, mini, Pill, useBigText, save, Sheet, Stepper, store, TagPill, Thumb } from "./parts";
 import type { IconName } from "@/components/Icon";
 import type { ChatEntry } from "./Waiter";
 import { allergenLabel, categoryKind, daypartAt, hourIn, suggest, tr, type Kind, type Lang } from "@/lib/sell";
 import { makeT, type T } from "./i18n";
 
+import { MontarSheet, Ouvir, WifiSheet } from "./Extras";
 const DishViewer = dynamic(() => import("@/components/DishViewer"), { ssr: false });
 const Waiter = dynamic(() => import("./Waiter"), { ssr: false });
 
@@ -64,7 +65,7 @@ function flyToBag(from: Element | null, color: string) {
   setTimeout(() => dot.remove(), 900);
 }
 
-export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = false, initial }: { slug: string; mesa: string; modo: string; prato?: string; equipe?: boolean; initial: MenuData }) {
+export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = false, wifi = null, initial }: { slug: string; mesa: string; modo: string; prato?: string; equipe?: boolean; wifi?: { name: string; pass: string } | null; initial: MenuData }) {
   // pedido lançado pela equipe: sacola e histórico separados por mesa, sem misturar com outro cliente
   const K = equipe ? `${slug}:equipe:${mesa}` : slug;
   const [big, setBig] = useBigText();
@@ -89,6 +90,8 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
   const [chatOpen, setChatOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [callOpen, setCallOpen] = useState(false);
+  const [buildOpen, setBuildOpen] = useState(false);
+  const [wifiOpen, setWifiOpen] = useState(false);
   const [chat, setChat] = useState<ChatEntry[]>([]);
   const [sessionId, setSessionId] = useState("");
   const [toast, setToast] = useState("");
@@ -318,6 +321,13 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
     });
     flash(t("added", { name: `${qty > 1 ? `${qty}x ` : ""}${name(item)}` }));
   }
+  /** pratos em 3D da mesma parte do cardápio, para trocar sem sair da câmera (o atual vem primeiro) */
+  const arList = (cur: MenuItem) =>
+    cur.model
+      ? [cur, ...items.filter((i) => i.model && i.id !== cur.id && i.available && i.category_id === cur.category_id), ...items.filter((i) => i.model && i.available && i.popular && i.category_id !== cur.category_id && i.id !== cur.id)]
+          .slice(0, 9)
+          .map((i) => ({ id: i.id, name: name(i), price_cents: basePrice(i), glb: i.model!.glb, image: mini(i.image), canAdd: !paused && i.available && !hasRequired(i.options) }))
+      : undefined;
   const suggestFor = (ids: string[], limit = 3, exclude: string[] = []) =>
     suggest(ids, items, kindOf, { daypart, limit, exclude }).map((id) => byId.get(id)!).filter(Boolean);
 
@@ -350,7 +360,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
           {r.cover_url ? (
             <img src={r.cover_url} alt="" className="h-full w-full object-cover" />
           ) : (
-            <div className="grid h-full grid-cols-3 gap-0.5" aria-hidden>
+            <div className="grid h-full grid-cols-3" aria-hidden>
               {heroItems.map((i) => (
                 <Thumb key={i.id} item={i} icon={catIcon.get(i.category_id ?? "")} art={0.82} className="h-full w-full" />
               ))}
@@ -401,6 +411,11 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
                 <Icon name="cube" size={13} stroke={2} /> {t("has3d")}
               </span>
             )}
+            {wifi && (
+              <button type="button" onClick={() => setWifiOpen(true)} className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-black/[0.05] px-3 py-1 fs-12.5 font-semibold text-black/75 underline-offset-2 hover:underline">
+                <Icon name="wifi" size={14} stroke={2} /> Wi-Fi
+              </button>
+            )}
           </div>
           {fromQr ? (
             <p className="mt-3 flex items-center gap-2 rounded-2xl px-3.5 py-2.5 fs-15 font-bold text-white" style={{ background: "#172033" }}>
@@ -424,7 +439,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
           )}
         </div>
 
-        <div className="space-y-3 px-4 pt-3">
+        <div className="space-y-3 px-4 pb-3 pt-3">
           {paused && (
             <p className="flex gap-2 rounded-2xl bg-amber-50 p-3.5 fs-14 text-amber-950 ring-1 ring-amber-200/60">
               <Icon name="pause" size={18} className="mt-0.5" />
@@ -455,6 +470,17 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
               </p>
               {card && <div className="[&_span]:h-6 [&_span]:w-6 [&>div]:mt-2"><Stamps n={card.stamps} goal={card.goal} color={color} /></div>}
             </div>
+          )}
+
+          {!paused && !equipe && items.filter((i) => i.available).length >= 8 && (
+            <button type="button" onClick={() => setBuildOpen(true)} className="flex w-full items-center gap-3 rounded-2xl bg-white p-3.5 text-left ring-1 ring-black/[0.08] transition active:scale-[0.99] hover:bg-black/[0.02]">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-black/[0.05]" style={{ color: "var(--accent-ink)" }}><Icon name="table" size={20} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block fs-15 font-bold">{t("buildCta")}</span>
+                <span className="block fs-13.5 text-black/60">{t("buildCtaSub")}</span>
+              </span>
+              <Icon name="right" size={18} className="text-black/40" />
+            </button>
           )}
 
           {data.waiter && (
@@ -666,36 +692,58 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
         {t("by")} <a href="/" className="font-semibold underline">Visatto</a> · <a href="/privacidade" className="underline-offset-2 hover:underline">{t("privacy")}</a>
       </p>
 
-      {/* Barra inferior */}
-      <div className={`pointer-events-none fixed inset-x-0 bottom-0 z-20 mx-auto max-w-2xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6 ${count > 0 && !paused ? "bg-gradient-to-t from-white via-white/90 to-transparent" : ""}`}>
-        <div className="flex gap-2 [&>*]:pointer-events-auto">{/* sino sempre à esquerda: à direita ele tampava o + dos pratos */}
-          {canCall && (
-            <button onClick={() => setCallOpen(true)} aria-label={t("callAria")} className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white shadow-lg shadow-black/10 ring-1 ring-black/10">
-              <Icon name="bell" size={22} />
-            </button>
-          )}
-          {data.waiter && (
-            <button onClick={() => setChatOpen(true)} aria-label={`Falar com ${r.ai_name}`} className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white shadow-lg shadow-black/10 ring-1 ring-black/10">
-              <Icon name="chat" size={22} />
-            </button>
-          )}
-          {!paused && count > 0 && (
-            <button
-              key={count}
-              data-bag
-              onClick={() => setCartOpen(true)}
-              className="animate-bump flex h-14 flex-1 items-center justify-between rounded-2xl px-5 fs-15.5 font-bold text-white shadow-lg shadow-black/10 transition active:scale-[0.99]"
-              style={{ background: color }}
-            >
-              <span className="flex items-center gap-2.5">
-                <Icon name="bag" size={20} />
-                {t("viewOrder", { n: count })}
-              </span>
-              <span className="tnum">{brl(subtotal)}</span>
-            </button>
-          )}
+      {/* Barra inferior: chamar, conta e o pedido, sempre no mesmo lugar e sem tampar os pratos */}
+      {(canCall || data.waiter || (!paused && count > 0)) && (
+        <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-2xl border-t border-line bg-white/95 px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur">
+          <div className="flex items-center gap-1.5">
+            {canCall && (
+              <button onClick={() => setCallOpen(true)} aria-label={t("callAria")} className={`flex h-[52px] min-w-[56px] flex-col items-center justify-center gap-0.5 rounded-xl fs-12 font-semibold text-black/75 active:bg-black/[0.05] ${count > 0 && !paused ? "shrink-0" : "flex-1"}`}>
+                <Icon name="bell" size={21} /> {t("barCall")}
+              </button>
+            )}
+            {canCall && (
+              <button onClick={() => (table.trim() ? window.location.assign(`/r/${slug}/conta?mesa=${encodeURIComponent(table.trim())}`) : setCallOpen(true))} aria-label={t("askBill")} className={`flex h-[52px] min-w-[56px] flex-col items-center justify-center gap-0.5 rounded-xl fs-12 font-semibold text-black/75 active:bg-black/[0.05] ${count > 0 && !paused ? "shrink-0" : "flex-1"}`}>
+                <Icon name="receipt" size={21} /> {t("barBill")}
+              </button>
+            )}
+            {data.waiter && (
+              <button onClick={() => setChatOpen(true)} aria-label={`Falar com ${r.ai_name}`} className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-xl">
+                <Icon name="chat" size={22} />
+              </button>
+            )}
+            {!paused && count > 0 && (
+              <button
+                key={count}
+                data-bag
+                onClick={() => setCartOpen(true)}
+                className="animate-bump flex h-[52px] min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl px-3.5 fs-15 font-bold text-white transition active:scale-[0.99]"
+                style={{ background: color }}
+              >
+                <span className="flex min-w-0 items-center gap-2.5 whitespace-nowrap">
+                  <span className="relative"><Icon name="bag" size={21} /><span aria-hidden className="tnum absolute -right-2 -top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-white px-1 fs-11 font-extrabold text-[#172033]">{count}</span></span>
+                  <span className="sr-only">{t("viewOrder", { n: count })}</span>
+                  <span aria-hidden className="truncate pl-1">{t("seeOrder")}</span>
+                </span>
+                <span className="tnum">{brl(subtotal)}</span>
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
+
+      {buildOpen && (
+        <MontarSheet
+          items={items}
+          categories={categories}
+          lang={lang}
+          t={t}
+          color={color}
+          onClose={() => setBuildOpen(false)}
+          onOpen={(x) => { setBuildOpen(false); setDetail(x); }}
+          onAdd={(list) => { list.forEach((l) => addToCart(l.item.id, l.qty, "", false, true)); setBuildOpen(false); setCartOpen(true); flash(t("buildDone")); }}
+        />
+      )}
+      {wifiOpen && wifi && <WifiSheet name={wifi.name} pass={wifi.pass} t={t} onClose={() => setWifiOpen(false)} />}
 
       {toast && (
         <div role="status" className="animate-pop fixed inset-x-0 top-4 z-50 mx-auto flex w-fit max-w-[88%] items-center gap-2 rounded-full bg-ink px-4 py-2.5 fs-14 font-semibold text-white shadow-lg">
@@ -715,6 +763,9 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
           sub={byId.get((byId.get(detail.id) ?? detail).substitute_id ?? "")}
           goesWith={suggestFor([detail.id], 3, cart.map((l) => l.itemId))}
           onTrack={(type) => track(type, detail.id)}
+          arItems={arList(byId.get(detail.id) ?? detail)}
+          onArAdd={(id) => addToCart(id, 1, "", false, id !== detail.id)}
+          onArExit={(id) => { const x = byId.get(id); if (x && id !== detail.id) { setEditLine(null); setDetail(x); } }}
           fav={favs.includes(detail.id)}
           onFav={() => toggleFav(detail.id)}
           onShare={async () => {
@@ -916,6 +967,9 @@ function ItemSheet({
   onAdd,
   onAddPair,
   onTrack,
+  arItems,
+  onArAdd,
+  onArExit,
   fav,
   onFav,
   onShare,
@@ -933,6 +987,9 @@ function ItemSheet({
   onAdd: (qty: number, notes: string, opts?: Picks) => void;
   onAddPair: (id: string) => void;
   onTrack: (type: "view3d" | "ar") => void;
+  arItems?: { id: string; name: string; price_cents: number; glb: string; image?: string; canAdd: boolean }[];
+  onArAdd: (id: string) => void;
+  onArExit: (id: string) => void;
   fav: boolean;
   onFav: () => void;
   onShare: () => void;
@@ -984,6 +1041,11 @@ function ItemSheet({
                 height={300}
                 onEvent={onTrack}
                 hideDims
+                arItems={arItems}
+                arId={item.id}
+                onArAdd={onArAdd}
+                onArExit={onArExit}
+                arText={{ searching: t("arSearching"), hint: t("arHint"), drag: t("arDrag"), add: t("arAdd"), added: t("arAdded"), others: t("arOthers"), loading: t("arLoading"), top: t("viewTop"), side: t("viewSide"), close: t("viewClose") }}
                 arTitle={name}
                 arSubtitle={brl(basePrice(item))}
                 arAction={!paused && item.available && !hasRequired(groups) ? t("addToOrder") : undefined}
@@ -1033,9 +1095,10 @@ function ItemSheet({
             )}
             {item.caption && <p className="mt-1 fs-15 font-semibold" style={{ color: `color-mix(in srgb, var(--accent-ink) 85%, var(--ink-mix, #172033))` }}>{item.caption}</p>}
             {description && <p className="mt-2 fs-15.5 leading-relaxed text-black/70">{description}</p>}
-            <div className="mt-3 flex flex-wrap gap-1.5">
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
               <Pill>{t("servesLong", { n: item.serves, p: item.serves === 1 ? t("person") : t("people") })}</Pill>
               {item.tags.map((tag) => <TagPill key={tag} tag={tag} />)}
+              <Ouvir lang={lang} t={t} text={[name, item.caption, description, brl(basePrice(item)), allergens.length ? t("contains", { list: allergens.map((a) => allergenLabel(a, lang)).join(", ") }) : ""].filter(Boolean).join(". ")} />
             </div>
           </div>
 

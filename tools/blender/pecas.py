@@ -64,7 +64,10 @@ def mat_glass(alpha=.09, tint=(.42, .47, .5, 1)):
     g = Mat('copo'); b = g.b.inputs; b['Base Color'].default_value = tint; b['Roughness'].default_value = .04; b['Alpha'].default_value = alpha; g.m['clear'] = 1; g.m.surface_render_method = 'BLENDED'; return g.m
 def clear(name, m, mat=None): o = obj(name, m, mat or mat_glass()); o['clear'] = 1; return o
 def tumbler(rb, rt, h, th=.16, base=.9):
-    return clear('copo', lathe([(rb * .9, .02), (rb * .98, .05), (rb, .3), (rb + (rt - rb) * .5, h * .5), (rt, h - .1), (rt - th * .4, h), (rt - th, h - .1), (rb + (rt - rb) * .5 - th, h * .5), (rb - th, base + .2), (rb * .6, base), (.02, base)], 80, 3, False))
+    """copo: pontos mais juntos na boca e no fundo, para a curva não dobrar"""
+    r = lambda z: rb + (rt - rb) * z / h; k = .98
+    pr = [(rb * .86, .02), (rb * .93, .04), (rb * k, .13), (r(.35), .35), (r(1), 1), (r(h * .5), h * .5), (r(h - 1), h - 1), (r(h - .35), h - .35), (rt, h - .12), (rt - th * .18, h - .03), (rt - th * .5, h), (rt - th * .82, h - .03), (rt - th, h - .12), (r(h - .35) - th, h - .35), (r(h - 1) - th, h - 1), (r(h * .5) - th, h * .5), (r(base + 1) - th, base + 1), (r(base + .35) - th, base + .35), (rb * .9 - th, base + .1), (rb * .75, base + .02), (rb * .5, base), (.02, base)]
+    return clear('copo', lathe(pr, 80, 2, False))
 def drink(rb, rt, h, z0, z1, mat, th=.18, name='bebida', dome_=.0):
     r = lambda z: rb + (rt - rb) * z / h - th - .02; m = lathe([(r(z0) * .7, z0), (r(z0) * .97, z0 + .08)] + [(r(z), z) for z in np.linspace(z0 + .4, z1 - .15, 7)] + [(r(z1), z1), (r(z1) * .9, z1 - .05 + dome_ * .3), (r(z1) * .5, z1 - .06 + dome_), (.02, z1 - .06 + dome_)], 100, 4, True); m.a = np.clip((m.v[:, 2] - z0) / (z1 - z0), 0, 1); m.b = (m.v[:, 2] > z1 - .1) * 1.; return obj(name, m, mat)
 def ice(s, seed): return box(s, s * .92, s * .86, (12, 12, 11), s * .16).bump(.07, .8, seed, 3)
@@ -77,3 +80,9 @@ def mat_citrus(pulp, rind, n_=10):
 ORANGE = (('#f28a10', '#f9ac2c', '#fdc95c'), ('#e8820e', '#f6a022')); LIME = (('#a9c94a', '#c6dc74', '#dfeba2'), ('#3f7a1c', '#6da62e'))
 def straw(x, y, z0, z1, lean=(1.2, .4), c=('#c2342a', '#dc4a3c'), r=.32):
     t = np.linspace(0, 1, 20); return obj('canudo', tube(np.stack([x + lean[0] * t, y + lean[1] * t, z0 + (z1 - z0) * t], 1), r, 18), mat_simple('canudo', [(.3, c[0]), (.7, c[1])], .35, 1, .0))
+
+def mat_mesa(i=0):
+    """tábua de mesa de madeira escura, com veio comprido"""
+    g = Mat(f'mesa{i}'); r = g.noise(.35, 7, .6, g.vec((.07, 1, 1), warp=.8, wscale=.06), .8); f = g.noise(1.6, 6, .72, g.vec((.05, 6, 3)))
+    ring = g.math('ABSOLUTE', g.add(g.math('FRACT', g.mul(r, 6)), -.5)); k = .06 * (i % 3 - 1)
+    col = g.ramp(g.add(g.add(g.mul(ring, .7), g.mul(f, .55)), k), [(.15, '#33190d'), (.4, '#52301b'), (.65, '#6f4629'), (.95, '#8d613b')]); return g.done(col, g.step(f, .3, .7, .38, .6), g.add(g.mul(f, .6), g.mul(ring, .25)), .05)

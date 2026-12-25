@@ -85,7 +85,7 @@ export async function PUT(req: Request) {
        accepting_orders=$13, pix_key=$14, google_review_url=$15, hours=$18::jsonb,
        logo_url=$19, cover_url=$20, pickup_enabled=$21, pickup_eta=$22, delivery_eta=$23, delivery_mode=$24,
        delivery_zones=$25::jsonb, free_delivery_cents=$26, pix_name=$27, pix_city=$28, pay_methods=$29::jsonb,
-       menu_theme=$30
+       menu_theme=$30, wifi_name=$31, wifi_pass=$32, daily_goal_cents=$33
      WHERE id=$1`,
     [
       r.id,
@@ -118,6 +118,9 @@ export async function PUT(req: Request) {
       String(b.pix_city ?? r.pix_city ?? "").replace(/\s+/g, " ").trim().slice(0, 40),
       JSON.stringify(payMethods),
       ["claro", "escuro", "auto"].includes(b.menu_theme) ? b.menu_theme : r.menu_theme || "claro",
+      String(b.wifi_name ?? r.wifi_name ?? "").trim().slice(0, 40),
+      String(b.wifi_pass ?? r.wifi_pass ?? "").trim().slice(0, 70),
+      b.daily_goal_cents != null ? Math.min(100_000_000, Math.max(0, toCents(b.daily_goal_cents) || 0)) : (r.daily_goal_cents ?? 0),
     ]
   );
   return ok({ ok: true });

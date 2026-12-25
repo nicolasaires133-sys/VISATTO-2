@@ -91,6 +91,7 @@ export function Sheet({ children, onClose, full = false, label }: { children: Re
         role="dialog"
         aria-modal="true"
         aria-label={label}
+        style={{ outline: "none" }}
         onClick={(e) => e.stopPropagation()}
         className={`animate-sheet flex outline-none w-full max-w-2xl flex-col overflow-hidden bg-white sm:rounded-[28px] ${full ? "h-[100dvh] sm:h-[90dvh]" : "max-h-[94dvh] rounded-t-[28px]"}`}
       >
@@ -165,6 +166,9 @@ export function Chip3D({ className = "", label = "3D" }: { className?: string; l
   );
 }
 
+/** Foto pequena dos pratos de exemplo (as listas não precisam da imagem grande). */
+export const mini = (src?: string) => (src || "").replace(/^\/demo\/([\w-]+)\.jpg/, "/demo/mini/$1.webp");
+
 /** Foto do prato; sem foto, um desenho do tipo de prato (pizza, massa, bebida...), igual em todo celular.
  *  Se o dono escolheu "sem foto", aparece só um bloco com o símbolo da categoria (nos carrosséis). */
 export function Thumb({ item, className = "", art = 0.72, icon }: { item: Pick<MenuItem, "image" | "name"> & { description?: string; photo_mode?: string; tags?: string[] }; className?: string; art?: number; icon?: string }) {
@@ -174,7 +178,7 @@ export function Thumb({ item, className = "", art = 0.72, icon }: { item: Pick<M
         <Icon name={(CAT_ICON[icon ?? ""] ?? "bowl") as IconName} size={34} stroke={1.6} />
       </span>
     );
-  if (item.image) return <img src={item.image} alt="" loading="lazy" decoding="async" className={`bg-[#ececE7] object-cover ${className}`} />;
+  if (item.image) return <img src={mini(item.image)} alt="" loading="lazy" decoding="async" className={`bg-[#ececE7] object-cover ${className}`} />;
   return <DishArt name={item.name} description={item.description} tags={item.tags} className={className} size={art} />;
 }
 

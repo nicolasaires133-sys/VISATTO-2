@@ -68,6 +68,11 @@ export async function GET(req: Request) {
             (SELECT COUNT(*) FROM events WHERE restaurant_id=$1 AND type='view3d' AND created_at > ${since})::int AS views3d`,
     [r.id]
   );
+  const hours = await db.query(
+    `SELECT EXTRACT(HOUR FROM created_at AT TIME ZONE '${TZ}')::int AS h, COUNT(*)::int AS n
+       FROM orders WHERE restaurant_id=$1 AND status <> 'cancelado' AND created_at > ${since} GROUP BY 1`,
+    [r.id]
+  );
   const arItems = await db.query(
     `SELECT i.name, COUNT(*)::int AS ar_opens
        FROM events e JOIN items i ON i.id = e.item_id
@@ -105,7 +110,7 @@ export async function GET(req: Request) {
   );
 
   const week = await weekly(db, r.id, engRows);
-  return ok({ days, totals, ticketAi, chats, topItems, daily, recentQuestions, arStats, arItems, engineering: planState(r).pro ? engineering : null, feedback: { ...fb, comments }, week });
+  return ok({ days, totals, ticketAi, chats, topItems, daily, hours, recentQuestions, arStats, arItems, engineering: planState(r).pro ? engineering : null, feedback: { ...fb, comments }, week });
 }
 
 /** Resumo da semana em frases curtas, cada uma com uma ação. Feito por regras: não custa IA. */

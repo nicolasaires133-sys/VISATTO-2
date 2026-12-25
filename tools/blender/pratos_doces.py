@@ -54,7 +54,7 @@ def brownie():
     run = coat(circ(2.9), zi + .05, drips(-.05, .2, 4, 3), .14, seed=3, nt=140, nv=20).move(-.2, .2); st = [tube(np.stack([np.linspace(0, .25, 14) + 3.95 * math.cos(a), 3.95 * math.sin(a) + 0 * np.linspace(0, 1, 14), zi + .05 - np.linspace(0, l, 14)], 1), .24, 10) for a, l in ()]
     o.append(obj('calda', join([co, run] + dots + st), mat_choc(.1, ('#241009', '#45200f')))); return o + [obj('hortela', mint(2.0, 3, 1).move(-.2, .3, zi + r * 1.86 + .1), mat_mint())]
 def cup_clear(rb, rt, h, th=.14):
-    m = lathe([(rb * .9, .35), (rb * .98, 0), (rb, .1), (rb + (rt - rb) * .5, h * .5), (rt, h - .1), (rt - .02, h), (rt - th, h - .08), (rb + (rt - rb) * .5 - th, h * .5), (rb - th, .5), (rb * .5, .45), (.02, .45)], 72, 3, False); g = Mat('copo'); b = g.b.inputs; b['Base Color'].default_value = (.95, .97, 1, 1); b['Roughness'].default_value = .05; b['Alpha'].default_value = .07; g.m['clear'] = 1; g.m.surface_render_method = 'BLENDED'; o = obj('copo', m, g.m); o['clear'] = 1; return o
+    import pecas; return pecas.tumbler(rb, rt, h, th, .45)
 def acai():
     rb, rt, h = 3.3, 4.6, 11.5; rad = lambda z: rb + (rt - rb) * z / h - .17; rng = np.random.default_rng(8); zt = 10.6
     m = lathe([(rad(.5) * .9, .5), (rad(.6), .62)] + [(rad(z), z) for z in (2, 4, 6, 8, 9.6)] + [(rad(10.2), 10.25), (rad(10.3) * .8, 10.75), (rad(10.3) * .4, 11.1), (.02, 11.2)], 120, 8, True); m.bump(.05, .9, 3, 3); up = m.v[:, 2] > 10; m.v[:, 2] += up * .3 * n2(m.v[:, 0], m.v[:, 1], .7, 4, 3)

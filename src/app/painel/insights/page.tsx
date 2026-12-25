@@ -141,6 +141,8 @@ export default function Insights() {
         </div>
       </div>
 
+      <Pico hours={d.hours ?? []} days={days} />
+
       <Feedback f={d.feedback} optins={t.optins} />
 
       {waiter && <div className="mt-6 grid gap-4 lg:grid-cols-2">
@@ -182,6 +184,36 @@ function timeline(daily: { day: string; revenue: number; ai_revenue: number }[])
     const day = `${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}`;
     return by.get(day) ?? { day, revenue: 0, ai_revenue: 0 };
   });
+}
+
+/** Em que horas a casa enche: ajuda a escalar a equipe e a escolher a hora da promoção. */
+function Pico({ hours, days }: { hours: { h: number; n: number }[]; days: number }) {
+  const total = hours.reduce((s, x) => s + x.n, 0);
+  if (total < 10) return null;
+  const by = new Map(hours.map((x) => [x.h, x.n]));
+  // o dia do restaurante começa às 6h e vai até a madrugada
+  const order = Array.from({ length: 24 }, (_, i) => (i + 6) % 24);
+  const first = order.findIndex((h) => by.has(h)), last = 23 - [...order].reverse().findIndex((h) => by.has(h));
+  const list = order.slice(first, last + 1), max = Math.max(...hours.map((x) => x.n));
+  const top = [...hours].sort((a, b) => b.n - a.n)[0];
+  const quiet = list.filter((h) => (by.get(h) ?? 0) <= max * 0.25);
+  return (
+    <section className="card mt-6 p-5">
+      <h2 className="flex items-center gap-2 text-[17px] font-bold"><Icon name="clock" size={18} className="text-brand" /> Horas de movimento</h2>
+      <p className="mt-1 text-[14px] text-black/60">A hora mais cheia é às <b className="text-ink">{top.h}h</b>, com {Math.round((top.n / total) * 100)}% dos pedidos dos últimos {days} dias.{quiet.length > 0 && list.length > 3 ? ` Uma promoção às ${quiet[0]}h pode encher a hora fraca.` : ""}</p>
+      <div className="mt-4 flex h-36 items-end gap-1 sm:gap-1.5">
+        {list.map((h) => {
+          const n = by.get(h) ?? 0;
+          return (
+            <div key={h} className="flex h-full min-w-0 flex-1 flex-col items-center gap-1" title={`${h}h: ${n} ${n === 1 ? "pedido" : "pedidos"}`}>
+              <div className="flex w-full flex-1 items-end"><div className={`w-full rounded-t-md ${h === top.h ? "bg-brand" : "bg-ink/75"}`} style={{ height: n ? `${(n / max) * 100}%` : 3, minHeight: 3, opacity: n ? 1 : 0.15 }} /></div>
+              <span className="tnum text-[11px] text-black/60">{h}h</span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
 }
 
 function Stat({ label, value, hint, accent }: { label: string; value: string; hint: string; accent?: boolean }) {

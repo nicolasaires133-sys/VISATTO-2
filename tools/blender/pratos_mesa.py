@@ -28,9 +28,10 @@ def nhoque():
     o.append(obj('gratinado', join(ch), mat_cheese('mussarela'))); o.append(basil([(.4, .2, .3, 20, 1.1), (-1.0, -.3, .35, 160, .95), (.3, -1.3, .3, -90, .8)], 5.0, 3)); return o
 def penne(L=4.3, R=.52):
     def tb(r, inn=0): return lambda U, V: (r * np.cos(U * 2 * np.pi), (V - .5) * L + r * np.sin(U * 2 * np.pi) * .95, r * np.sin(U * 2 * np.pi))
-    f = tb(R); a = grid(lambda U, V: tuple(q * (1 + .025 * np.sin(U * 2 * np.pi * 14)) if k != 1 else q for k, q in enumerate(f(U, V))), 42, 12, True); b = grid(tb(R * .72), 42, 12, True); b.f = [x[::-1] for x in b.f]; j = join([a, b]); N = 42 * 12; j.b = np.r_[np.zeros(N), np.ones(N)]
-    for i in range(42):
-        p, q = i * 12, ((i + 1) % 42) * 12; j.f += [(p, p + N, q + N, q)[::-1], (p + 11, p + 11 + N, q + 11 + N, q + 11)]
+    # poucos lados, mas fica fora da redução: reduzir a malha rasga a parede fina do canudo
+    S, C = 20, 4; a = grid(tb(R), S, C, True); b = grid(tb(R * .72), S, C, True); a.f = [x[::-1] for x in a.f]; j = join([a, b]); N = S * C; j.b = np.r_[np.zeros(N), np.ones(N)]
+    for i in range(S):
+        p, q = i * C, ((i + 1) % S) * C; e = C - 1; j.f += [(p, p + N, q + N, q)[::-1], (p + e, p + e + N, q + e + N, q + e)]
     return j
 def penne_pesto():
     rng = R3(8); o = [plate(12.4, 2.4)]; core, H = dome(5.2, 5.0, 2.6, 3, .6); g = Mat('fundo', .1); n = g.noise(1.2, 5); o.append(obj('fundo', core.move(0, 0, .5), g.done(g.ramp(n, [(.3, '#8a8a36'), (.7, '#c9bb6a')]), .3, n, .1)))

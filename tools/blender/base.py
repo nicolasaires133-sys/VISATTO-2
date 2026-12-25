@@ -7,8 +7,9 @@ def mat_china(c='#f3f0ea'):
 def mat_simple(name, stops, rough=.4, scale=2., bump=.04, sss=0, detail=5):
     g = Mat(name, sss); n = g.noise(scale, detail, .6); return g.done(g.ramp(n, stops), rough, n, bump)
 def plate(R=13, rim=1.9, z0=.55):
-    """prato: devolve o objeto; o fundo fica em z0"""
-    w = R * .64; p = [(R * .42, 0), (R * .5, 0), (R * .52, .22), (R * .7, .45), (R * .97, rim - .12), (R, rim), (R * .965, rim + .06), (R * .74, z0 + .42), (w, z0 + .03), (w * .7, z0), (w * .3, z0), (.02, z0)]
+    """prato: devolve o objeto; o fundo fica em z0; borda redonda com vários pontos, para a curva não dobrar sobre si mesma"""
+    w = R * .64; f = lambda a, b, r: (r, a[1] + (b[1] - a[1]) * (r - a[0]) / (b[0] - a[0])); A, B, C, D = (R * .7, .45), (R - .62, rim - .17), (R - .62, rim + .02), (R * .74, z0 + .42)
+    p = [(R * .42, 0), (R * .5, 0), (R * .52, .22), A, f(A, B, R - 2.1), f(A, B, R - 1.2), B, (R - .3, rim - .1), (R - .13, rim - .05), (R - .035, rim), (R, rim + .05), (R - .035, rim + .1), (R - .13, rim + .12), (R - .3, rim + .1), C, f(C, D, R - 1.2), f(C, D, R - 2.1), D, (w, z0 + .03), (w * .7, z0), (w * .3, z0), (.02, z0)]
     return dens(obj('prato', lathe(p, 112, 2, False), mat_china()), .42)
 def blob(rfn, h, z=0, nr=30, nt=140, seed=0, rough=.1, dome=.0, e=5):
     """poça/montinho: rfn(t) é o raio da borda"""

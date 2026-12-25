@@ -153,6 +153,12 @@ export default function Pedidos() {
               <>Hoje: <b className="tnum text-ink">{brl(revenue)}</b> em {plural(orders.filter((o) => o.status !== "cancelado").length, "pedido", "pedidos")}{waiter && aiRevenue > 0 ? <> · <b className="tnum text-leaf">{brl(aiRevenue)}</b> pelo garçom de IA</> : null}</>
             )}
           </p>
+          {boss && r.daily_goal_cents > 0 && (
+            <div className="mt-2 flex items-center gap-2.5" role="img" aria-label={`Meta do dia: ${Math.round((revenue / r.daily_goal_cents) * 100)}%`}>
+              <span className="h-2 w-40 overflow-hidden rounded-full bg-black/10"><span className="block h-full rounded-full bg-leaf transition-all" style={{ width: `${Math.min(100, (revenue / r.daily_goal_cents) * 100)}%` }} /></span>
+              <span className="tnum text-[13px] font-semibold text-black/65">{revenue >= r.daily_goal_cents ? "Meta do dia batida!" : `${Math.round((revenue / r.daily_goal_cents) * 100)}% da meta de ${brl(r.daily_goal_cents)}`}</span>
+            </div>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           {role === "dono" && <ComoUsar tela="pedidos" />}

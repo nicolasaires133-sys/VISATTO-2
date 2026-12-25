@@ -1,5 +1,6 @@
 // Ícones do Visatto: traço simples, um peso só. (Nada de emoji na interface: cada celular desenha de um jeito.)
 const P: Record<string, string> = {
+  wifi: "M2.5 9.5a14 14 0 0 1 19 0M5.8 13a9 9 0 0 1 12.4 0M9 16.4a4.3 4.3 0 0 1 6 0M12 20h.01",
   search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM20 20l-4-4",
   bag: "M6 8h12l1 12H5L6 8ZM9 8V6a3 3 0 0 1 6 0v2",
   plus: "M12 5v14M5 12h14",

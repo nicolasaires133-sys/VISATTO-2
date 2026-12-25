@@ -71,6 +71,13 @@ export async function restaurantBySlug(slug: string) {
   return r;
 }
 
+/** Wi-Fi da casa: só para a página aberta pelo QR da mesa (não vai na versão pública do cardápio). */
+export async function wifiOf(slug: string): Promise<{ name: string; pass: string } | null> {
+  const db = await getDB();
+  const [r] = await db.query<{ wifi_name: string; wifi_pass: string }>(`SELECT wifi_name, wifi_pass FROM restaurants WHERE slug=$1`, [slug]);
+  return r?.wifi_name ? { name: r.wifi_name, pass: r.wifi_pass || "" } : null;
+}
+
 /** Pratos que saem juntos nos pedidos dos últimos 120 dias (guardado por 10 minutos). */
 const boughtCache = new Map<string, { at: number; map: Map<string, string[]> }>();
 export async function boughtTogether(restaurantId: string): Promise<Map<string, string[]>> {

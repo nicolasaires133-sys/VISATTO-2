@@ -79,7 +79,9 @@ export default function Administracao() {
 
   return (
     <div>
-      <PageHead title="Administração" sub={`${paying.length} ${paying.length === 1 ? "assinante" : "assinantes"}, ${d.restaurants.filter((r) => r.state.status === "teste").length} em teste. Recebido neste mês: ${brl(d.received)}.`} />
+      <PageHead title="Administração" sub={`${paying.length} ${paying.length === 1 ? "assinante" : "assinantes"}, ${d.restaurants.filter((r) => r.state.status === "teste").length} em teste. Recebido neste mês: ${brl(d.received)}.`}>
+        <Link href="/painel/equipe/proposta" className="btn-dark h-11"><Icon name="receipt" size={17} /> Criar proposta</Link>
+      </PageHead>
       {!d.empresa.pix_key && tab !== "empresa" && <div className="mt-5"><Notice tone="warn">Falta a chave Pix da empresa: sem ela, os restaurantes não conseguem pagar pelo painel. <button className="font-semibold underline" onClick={() => setTab("empresa")}>Preencher agora</button></Notice></div>}
       {err && <div className="mt-5" role="alert"><Notice tone="error">{err}</Notice></div>}
       <div className="no-scrollbar -mx-4 mt-6 flex gap-1.5 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Administração">

@@ -17,13 +17,15 @@ export default function Ver({ params }: { params: Promise<{ prato: string }> }) 
   const p = PRATOS[atual];
   const [cat, setCat] = useState(() => CATEGORIAS.find((c) => c.pratos.includes(atual))?.id ?? CATEGORIAS[0].id);
   const aberta = CATEGORIAS.find((c) => c.id === cat) ?? CATEGORIAS[0];
+  // dentro da câmera dá para trocar pelos pratos da mesma categoria
+  const outros = [atual, ...(CATEGORIAS.find((c) => c.pratos.includes(atual))?.pratos ?? []).filter((k) => k !== atual)].slice(0, 9).map((k) => ({ id: k, name: PRATOS[k].name, glb: demoFile(PRATOS[k].file, "glb"), image: `/demo/mini/${PRATOS[k].file}.webp` }));
   return (
     <main className="mx-auto min-h-dvh max-w-md bg-white px-4 pb-10 pt-5">
       <Link href="/" className="inline-block text-ink"><Logo size={26} /></Link>
       <h1 className="mt-5 text-[28px] font-bold leading-tight">{p.name}</h1>
       <p className="mt-1 text-[15px] text-slate">{p.desc}</p>
       <div className="mt-4">
-        <DishViewer model={{ glb: demoFile(p.file, "glb"), usdz: demoFile(p.file, "usdz"), dims: demoDims(p.file) }} alt={`${p.name} em 3D`} height={340} hideDims color="#E4572E" arTitle={p.name} arSubtitle="Cardápio de exemplo do Visatto" arAction="Quero no meu restaurante" onArAction={() => router.push("/cadastro")} />
+        <DishViewer arId={atual} arItems={outros} onArExit={(id) => id !== atual && router.push(`/ver/${id}`)} model={{ glb: demoFile(p.file, "glb"), usdz: demoFile(p.file, "usdz"), dims: demoDims(p.file) }} alt={`${p.name} em 3D`} height={340} hideDims color="#E4572E" arTitle={p.name} arSubtitle="Cardápio de exemplo do Visatto" arAction="Quero no meu restaurante" onArAction={() => router.push("/cadastro")} />
       </div>
       <h2 className="mt-7 text-[18px] font-bold">Escolha outro prato</h2>
       <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Categorias">
@@ -38,7 +40,7 @@ export default function Ver({ params }: { params: Promise<{ prato: string }> }) 
         {aberta.pratos.map((k) => (
           <li key={k}>
             <Link href={`/ver/${k}`} aria-current={k === atual ? "page" : undefined} className="block text-center">
-              <img src={demoFile(PRATOS[k].file, "jpg")} alt="" loading="lazy" className={`aspect-square w-full rounded-2xl object-cover ${k === atual ? "ring-2 ring-ink ring-offset-2" : ""}`} />
+              <img src={`/demo/mini/${PRATOS[k].file}.webp`} alt="" loading="lazy" className={`aspect-square w-full rounded-2xl object-cover ${k === atual ? "ring-2 ring-ink ring-offset-2" : ""}`} />
               <span className="mt-1.5 block text-[13px] font-semibold leading-tight">{PRATOS[k].short ?? PRATOS[k].name}</span>
             </Link>
           </li>

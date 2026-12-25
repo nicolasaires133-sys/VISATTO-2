@@ -45,7 +45,7 @@ export default function Gallery() {
             {DISHES.map((d) => (
               <article key={d.name} className="cine-card relative flex h-[min(62svh,540px)] w-[82vw] max-w-[440px] shrink-0 flex-col overflow-hidden rounded-[28px] lg:w-[440px]">
                 <div aria-hidden className="absolute inset-x-0 top-0 h-2/3" style={{ background: "radial-gradient(60% 60% at 50% 45%, rgba(255,150,90,0.18), transparent 70%)" }} />
-                <Model src={d.src} alt={`${d.name} em 3D`} orbit={d.orbit} rotateSpeed="22deg" className="min-h-0 flex-1" />
+                <Model src={d.src} poster={d.src.replace(/^\/demo\/([\w-]+)\.glb.*/, "/demo/mini/$1.webp")} alt={`${d.name} em 3D`} orbit={d.orbit} rotateSpeed="22deg" className="min-h-0 flex-1" />
                 <div className="relative border-t border-white/10 p-6">
                   <div className="flex items-start justify-between gap-4">
                     <h3 className="text-[20px] font-bold leading-tight">{d.name}</h3>

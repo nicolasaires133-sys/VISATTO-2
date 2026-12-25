@@ -241,7 +241,7 @@ def export(s, objs, name, out, budget=42000, tex=2048, scale=None, q=88, ao=.32,
     for o in objs + (clear or []):
         bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.transform_apply()
     def tris(o): return sum(len(p.vertices) - 2 for p in o.data.polygons)
-    fix = [o for o in objs if o.name in ('prato', 'louca', 'rodela')]; budget -= sum(tris(o) for o in fix)  # louça fica inteira: borda redonda de verdade
+    fix = [o for o in objs if o.name in ('prato', 'louca', 'rodela', 'penne')]; budget -= sum(tris(o) for o in fix)  # louça fica inteira: borda redonda de verdade
     T = {o.name: tris(o) for o in objs}; w = {o.name: T[o.name] * (weights or {}).get(o.name, 1) for o in objs if o not in fix}; k = min(1, budget / sum(w.values()))
     for o in objs:
         if o in fix: continue

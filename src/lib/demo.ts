@@ -327,6 +327,9 @@ async function applyExtras(db: Awaited<ReturnType<typeof getDB>>, rid: string) {
     await db.query(`UPDATE items SET tags=$3::jsonb WHERE restaurant_id=$1 AND name=$2 AND (tags IS NULL OR tags='[]'::jsonb)`, [rid, n, JSON.stringify(t)]);
   // o exemplo não fala em centímetros (medida fica só no painel)
   await db.query(`UPDATE items SET description = regexp_replace(description, '\\s*\\d+ cm, ', ' ', 'g') WHERE restaurant_id=$1 AND description ~ '\\d+ cm, '`, [rid]);
+  // capa da mesa posta e Wi-Fi do exemplo (a rede e a senha não existem)
+  await db.query(`UPDATE restaurants SET cover_url='/demo/capa.jpg' WHERE id=$1 AND COALESCE(cover_url,'')=''`, [rid]);
+  await db.query(`UPDATE restaurants SET wifi_name='Cantina Clientes', wifi_pass='nonna2026' WHERE id=$1 AND COALESCE(wifi_name,'')=''`, [rid]);
   await db.query(`UPDATE items SET description='X-Salada + batata frita crocante + refrigerante no copo.' WHERE restaurant_id=$1 AND name='Combo Burger' AND description LIKE '%refrigerante lata.'`, [rid]);
   // exemplo de prato que o dono preferiu deixar sem foto (só o texto)
   await db.query(`UPDATE items SET photo_mode='none' WHERE restaurant_id=$1 AND name='Água com gás' AND COALESCE(photo_mode,'auto')='auto' AND COALESCE(image,'')=''`, [rid]);
