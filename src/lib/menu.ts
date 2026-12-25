@@ -66,7 +66,7 @@ export async function restaurantBySlug(slug: string) {
             delivery_fee_cents, min_order_cents, ai_name, ai_tone, ai_instructions, accepting_orders, pix_key,
             google_review_url, languages, ai_preset, service_pct, loyalty, hours,
             logo_url, cover_url, pickup_enabled, pickup_eta, delivery_eta, delivery_mode, delivery_zones,
-            free_delivery_cents, pix_name, pix_city, pay_methods, menu_theme, surface, menu_style, booking, plan, trial_ends_at, paid_until
+            free_delivery_cents, pix_name, pix_city, pay_methods, menu_theme, surface, menu_style, booking, match_on, plan, trial_ends_at, paid_until
        FROM restaurants WHERE slug = $1`,
     [slug]
   );
@@ -145,7 +145,7 @@ function outrosTamanhos(items: MenuItem[]) {
 }
 const nomeIgual = (a: MenuItem, b: MenuItem) => { const s = new Set(b.name.toLowerCase().split(/\s+/)); return a.name.toLowerCase().split(/\s+/).filter((x) => s.has(x)).length; };
 
-export function publicItems(items: MenuItem[], bought?: Map<string, string[]>, popular?: Set<string>) {
+export function publicItems(items: MenuItem[], bought?: Map<string, string[]>, popular?: Set<string>, iguais?: Map<string, { pct: number; n: number }>) {
   const tam = outrosTamanhos(items);
   return items.map((i) => {
     const has3d = i.model_published && i.model_status === "pronto" && !!i.model_glb_url;
@@ -180,6 +180,7 @@ export function publicItems(items: MenuItem[], bought?: Map<string, string[]>, p
       week_days: i.week_days ?? [],
       off_day: Boolean(i.off_day),
       sizes: tam.get(i.id) ?? [],
+      match: has3d ? iguais?.get(i.id) ?? null : null,
       // as medidas (cm) ficam só no painel: o cliente vê o prato em tamanho real, sem números
       model: has3d ? { glb: i.model_glb_url, usdz: i.model_usdz_url || "", dims: null, pins: i.model_pins ?? [] } : null,
     };
@@ -187,6 +188,15 @@ export function publicItems(items: MenuItem[], bought?: Map<string, string[]>, p
 }
 
 /** Tudo que o cardápio público precisa (usado pela página e pela API). */
+/** Quantos clientes disseram que o prato chegou igual ao 3D. Só vale com 10 respostas ou mais no último ano. */
+async function iguaisAo3d(rid: string) {
+  const db = await getDB();
+  const rows = await db.query<{ item_id: string; n: number; s: number }>(
+    `SELECT item_id, COUNT(*)::int AS n, COUNT(*) FILTER (WHERE same)::int AS s FROM dish_checks
+      WHERE restaurant_id=$1 AND created_at > NOW() - INTERVAL '365 days' GROUP BY item_id HAVING COUNT(*) >= 10`, [rid]);
+  return new Map(rows.map((x) => [x.item_id, { pct: Math.floor((x.s / x.n) * 100), n: x.n }]));
+}
+
 export async function publicMenu(slug: string) {
   const r = await restaurantBySlug(slug);
   if (!r) return null;
@@ -215,7 +225,8 @@ export async function publicMenu(slug: string) {
   delete pub.pix_city;
   const { waiterEnabled } = await import("./ai");
   const db = await getDB();
-  const [bought, popular, cup] = await Promise.all([
+  const [iguais, bought, popular, cup] = await Promise.all([
+    r.match_on === false ? new Map<string, { pct: number; n: number }>() : iguaisAo3d(r.id),
     boughtTogether(r.id),
     popularItems(r.id),
     r.delivery_enabled || r.pickup_enabled
@@ -225,5 +236,5 @@ export async function publicMenu(slug: string) {
   // só diz que existe cupom; os códigos nunca vão no cardápio
   pub.has_coupons = cup.length > 0;
   const { categoryIcon } = await import("./catIcons");
-  return { restaurant: pub, categories: categories.map((c) => ({ ...c, icon: categoryIcon(c.name, c.icon) })), items: publicItems(items, bought, popular), waiter: waiterEnabled() };
+  return { restaurant: pub, categories: categories.map((c) => ({ ...c, icon: categoryIcon(c.name, c.icon) })), items: publicItems(items, bought, popular, iguais), waiter: waiterEnabled() };
 }

@@ -85,6 +85,8 @@ export type PublicItem = Omit<MenuItem, `model_${string}` | "cost_cents"> & {
   bought?: string[];
   /** pratos com 3D de outro tamanho, para comparar lado a lado */
   sizes?: string[];
+  /** "veio igual ao 3D", com 10 respostas ou mais */
+  match?: { pct: number; n: number } | null;
   /** um dos mais pedidos do restaurante nos últimos 30 dias */
   popular?: boolean;
 };

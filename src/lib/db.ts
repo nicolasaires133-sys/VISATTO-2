@@ -373,6 +373,19 @@ CREATE TABLE IF NOT EXISTS waitlist (
 );
 CREATE INDEX IF NOT EXISTS waitlist_rest ON waitlist(restaurant_id, status, created_at);
 
+-- v18: selo "veio igual ao 3D"
+ALTER TABLE restaurants ADD COLUMN IF NOT EXISTS match_on BOOLEAN DEFAULT TRUE;
+CREATE TABLE IF NOT EXISTS dish_checks (
+  id TEXT PRIMARY KEY,
+  restaurant_id TEXT NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+  order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  item_id TEXT NOT NULL,
+  same BOOLEAN NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE (order_id, item_id)
+);
+CREATE INDEX IF NOT EXISTS dish_checks_item ON dish_checks(restaurant_id, item_id);
+
 -- v2: número do pedido único por restaurante
 CREATE UNIQUE INDEX IF NOT EXISTS orders_rest_number ON orders(restaurant_id, number);
 `;

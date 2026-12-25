@@ -44,8 +44,15 @@ export async function GET(_req: Request, ctx: { params: Promise<{ slug: string; 
         .slice(0, 3)
         .map((i) => ({ id: i.id, name: i.name, image: i.photo_mode === "none" ? "" : i.image, price_cents: basePrice(i) }));
   }
+  // pratos com 3D que já chegaram: pergunta se vieram iguais
+  const iguais = order.status === "entregue" && r.match_on !== false
+    ? await db.query<{ id: string; name: string; same: boolean | null }>(
+        `SELECT DISTINCT i.id, i.name, k.same FROM order_items oi JOIN items i ON i.id=oi.item_id LEFT JOIN dish_checks k ON k.order_id=oi.order_id AND k.item_id=i.id
+          WHERE oi.order_id=$1 AND COALESCE(oi.half_id,'')='' AND i.model_published AND i.model_status='pronto' ORDER BY i.name LIMIT 6`, [id])
+    : [];
   return ok({
     after,
+    iguais,
     order: { ...pub, items, stars: fb?.stars ?? 0 },
     eta,
     loyalty,

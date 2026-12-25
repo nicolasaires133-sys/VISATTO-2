@@ -32,6 +32,7 @@ export default function Privacidade() {
         <li>No pedido na mesa: número da mesa, itens e observações.</li>
         <li>No pedido de entrega: nome, telefone, endereço e forma de pagamento.</li>
         <li>Na reserva de mesa: nome, WhatsApp, dia, horário, número de pessoas e observação. O restaurante usa só para falar sobre a reserva.</li>
+        <li>Se o prato chegou igual ao 3D: a resposta fica ligada ao pedido e aparece no cardápio só como porcentagem, sem nome.</li>
         <li>Na fila de espera: nome, número de pessoas e, se a pessoa quiser, WhatsApp, só para avisar que a mesa está pronta.</li>
         <li>Conversas com o garçom de IA, quando o restaurante usa esse recurso.</li>
         <li>Nota e comentário de avaliação, quando o cliente decide avaliar.</li>

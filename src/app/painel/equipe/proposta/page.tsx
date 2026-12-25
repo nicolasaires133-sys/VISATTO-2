@@ -10,6 +10,7 @@ import { toCents } from "@/lib/dinheiro";
 import { brl } from "@/lib/format";
 import { PLANS, type PlanId } from "@/lib/plans";
 import { EXEMPLOS } from "@/app/home/Exemplos";
+import { lerCasa, linkPrevia } from "@/lib/previa";
 import { usePainel } from "../../ctx";
 import { Notice, PageHead } from "../../ui";
 
@@ -28,7 +29,7 @@ export default function Proposta() {
     try { setF((x) => ({ ...x, ...JSON.parse(localStorage.getItem("visatto:proposta") || "{}"), casa: "", contato: "", obs: "" })); } catch {}
   }, []);
   // o QR abre o exemplo do mesmo tipo de casa
-  useEffect(() => { QRCode.toString(`${window.location.origin}/r/${f.exemplo}`, { type: "svg", margin: 0, width: 160 }).then(setQr); }, [f.exemplo]);
+  useEffect(() => { QRCode.toString(window.location.origin + (lerCasa(f.casa) ? linkPrevia(f.exemplo, { casa: lerCasa(f.casa), cor: "" }) : `/r/${f.exemplo}`), { type: "svg", margin: 0, width: 160 }).then(setQr); }, [f.exemplo, f.casa]);
   useEffect(() => { try { localStorage.setItem("visatto:proposta", JSON.stringify({ plano: f.plano, pratos: f.pratos, valor: f.valor, dias: f.dias })); } catch {} }, [f.plano, f.pratos, f.valor, f.dias]);
   if (!team) return <Notice tone="warn">Esta tela é da administração da Visatto.</Notice>;
   const p = PLANS[f.plano], n = Number(f.pratos) || 0, each = toCents(f.valor), off = Math.min(toCents(f.desconto), n * each), total = Math.max(0, n * each - off);
@@ -64,7 +65,7 @@ export default function Proposta() {
           <div className="mt-6 flex items-start gap-6 rounded-2xl bg-[#f6f1e8] p-5 [print-color-adjust:exact]">
             <div className="min-w-0 flex-1">
               <p className="font-display text-[14pt] font-bold">Veja agora, no seu celular</p>
-              <p className="mt-1">Aponte a câmera para o QR, abra um prato e toque em Ver na minha mesa. É um cardápio de exemplo, funcionando de verdade.</p>
+              <p className="mt-1">Aponte a câmera para o QR, abra um prato e toque em Ver na minha mesa. É uma prévia com o nome do seu restaurante e pratos de exemplo.</p>
             </div>
             {qr && <div className="w-[27mm] shrink-0 rounded-lg bg-white p-1.5 [&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: qr }} />}
           </div>

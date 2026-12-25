@@ -87,7 +87,7 @@ export async function PUT(req: Request) {
        accepting_orders=$13, pix_key=$14, google_review_url=$15, hours=$18::jsonb,
        logo_url=$19, cover_url=$20, pickup_enabled=$21, pickup_eta=$22, delivery_eta=$23, delivery_mode=$24,
        delivery_zones=$25::jsonb, free_delivery_cents=$26, pix_name=$27, pix_city=$28, pay_methods=$29::jsonb,
-       menu_theme=$30, wifi_name=$31, wifi_pass=$32, daily_goal_cents=$33, surface=$34, menu_style=$35, booking=$36::jsonb
+       menu_theme=$30, wifi_name=$31, wifi_pass=$32, daily_goal_cents=$33, surface=$34, menu_style=$35, booking=$36::jsonb, match_on=$37
      WHERE id=$1`,
     [
       r.id,
@@ -126,6 +126,7 @@ export async function PUT(req: Request) {
       lerSuperficie(b.surface ?? r.surface),
       ["moderno", "elegante", "divertido"].includes(b.menu_style) ? b.menu_style : r.menu_style || "moderno",
       JSON.stringify(lerReserva(b.booking && typeof b.booking === "object" ? b.booking : r.booking)),
+      typeof b.match_on === "boolean" ? b.match_on : r.match_on !== false,
     ]
   );
   return ok({ ok: true });

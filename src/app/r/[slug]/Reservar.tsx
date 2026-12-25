@@ -30,7 +30,7 @@ export function useReserva(slug: string) {
   return { mine, set: (m: MinhaReserva | null) => { save(key, m); setMine(m); } };
 }
 
-export function CartaoReserva({ mine, lang, t, onCancel, onHide }: { mine: MinhaReserva; lang: Lang; t: T; onCancel: () => void; onHide: () => void }) {
+export function CartaoReserva({ mine, lang, t, onCancel, onHide, onInvite }: { mine: MinhaReserva; lang: Lang; t: T; onCancel: () => void; onHide: () => void; onInvite?: () => void }) {
   const [ask, setAsk] = useState(false);
   const st = ["pedida", "confirmada", "recusada", "cancelada", "chegou"].includes(mine.status) ? mine.status : "cancelada";
   const tone = st === "confirmada" || st === "chegou" ? "bg-emerald-50 text-emerald-950" : st === "recusada" ? "bg-red-50 text-red-900" : "bg-amber-50 text-amber-950";
@@ -40,6 +40,7 @@ export function CartaoReserva({ mine, lang, t, onCancel, onHide }: { mine: Minha
       <p className="flex items-center gap-2 fs-15 font-bold"><Icon name={st === "confirmada" ? "check" : "clock"} size={18} /> {t(`bk_${st}` as Key)}</p>
       <p className="mt-0.5 fs-14">{diaFalado(mine.day, lang)}, {mine.hour} · {mine.people === 1 ? t("bkPeople1") : t("bkPeopleN", { n: mine.people })}</p>
       <button type="button" onClick={() => (!open ? onHide() : ask ? onCancel() : setAsk(true))} className="mt-1 inline-flex min-h-10 items-center fs-13.5 font-semibold underline underline-offset-2">{!open ? t("dismiss") : ask ? t("bkCancelSure") : t("bkCancel")}</button>
+      {open && onInvite && <button type="button" onClick={onInvite} className="ml-5 inline-flex min-h-10 items-center gap-1.5 fs-13.5 font-semibold underline underline-offset-2"><Icon name="users" size={15} /> {t("inviteBtn")}</button>}
     </div>
   );
 }

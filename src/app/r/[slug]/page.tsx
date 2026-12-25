@@ -4,6 +4,7 @@ import { after } from "next/server";
 import { notFound } from "next/navigation";
 import CustomerApp from "./CustomerApp";
 import { publicMenu, wifiOf } from "@/lib/menu";
+import { lerPrevia } from "@/lib/previa";
 import { ensureDemoOnce, DEMOS } from "@/lib/demo";
 
 export const dynamic = "force-dynamic";
@@ -13,16 +14,18 @@ const menuOf = cache((slug: string) => publicMenu(slug));
 
 type Props = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ mesa?: string; modo?: string; prato?: string; equipe?: string; totem?: string }>;
+  searchParams: Promise<{ mesa?: string; modo?: string; prato?: string; equipe?: string; totem?: string; casa?: string; cor?: string }>;
 };
 
 // Título e descrição que aparecem quando o link do cardápio é colado no WhatsApp ou no Instagram
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const { prato } = await searchParams;
+  const { prato, casa, cor } = await searchParams;
   let menu = await menuOf(slug).catch(() => null);
   if (!menu && DEMOS.includes(slug)) { await ensureDemoOnce(slug); menu = await publicMenu(slug).catch(() => null); }
   if (!menu) return { title: "Cardápio não encontrado" };
+  const previa = DEMOS.includes(slug) ? lerPrevia(casa, cor) : null;
+  if (previa) return { title: `Prévia: ${previa.casa}`, description: "Prévia do cardápio digital com pratos em 3D, feita com o Visatto. Os pratos são de exemplo.", robots: { index: false }, openGraph: { title: `${previa.casa}: prévia do cardápio em 3D`, description: "Abra no celular e veja um prato na sua mesa. Os pratos são de exemplo.", type: "website", locale: "pt_BR", images: menu.restaurant.cover_url ? [{ url: menu.restaurant.cover_url }] : undefined } };
   const r = menu.restaurant;
   const with3d = menu.items.filter((i) => i.model).length;
   const description = with3d
@@ -63,5 +66,8 @@ export default async function Page(props: Props) {
   if (!menu) notFound();
   const mesa = String(sp.mesa ?? "").slice(0, 20);
   const wifi = mesa && menu.restaurant.dine_in_enabled ? await wifiOf(slug) : null;
-  return <CustomerApp wifi={wifi} slug={slug} mesa={mesa} modo={sp.modo ?? ""} prato={sp.prato ?? ""} equipe={sp.equipe === "1" && !!mesa} totem={sp.totem === "1" && !!mesa} initial={JSON.parse(JSON.stringify(menu))} />;
+  // prévia com o nome de quem está conhecendo o Visatto: só nos exemplos, só neste link
+  const previa = DEMOS.includes(slug) ? lerPrevia(sp.casa, sp.cor) : null;
+  if (previa) Object.assign(menu.restaurant, { name: previa.casa, address: "", logo_url: "", ...(previa.cor ? { primary_color: previa.cor } : {}) });
+  return <CustomerApp previa={previa} wifi={wifi} slug={slug} mesa={mesa} modo={sp.modo ?? ""} prato={sp.prato ?? ""} equipe={sp.equipe === "1" && !!mesa} totem={sp.totem === "1" && !!mesa} initial={JSON.parse(JSON.stringify(menu))} />;
 }

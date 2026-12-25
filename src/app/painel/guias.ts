@@ -16,6 +16,21 @@ export type Guia = {
 
 export const GUIAS: Guia[] = [
   {
+    id: "igual-3d",
+    titulo: "Usar o selo “veio igual ao 3D”",
+    resumo: "A prova de que o prato chega como o cliente viu.",
+    passos: [
+      "Marque o pedido como entregue. A tela do pedido, no celular do cliente, pergunta se o prato chegou igual ao 3D.",
+      "Com 10 respostas ou mais, a nota aparece no prato, no cardápio.",
+      "Em Resultados, veja a nota de cada prato e quais precisam de atenção na montagem.",
+      "Não quer usar? Desligue em Configurações, em Aparência do cardápio.",
+    ],
+    href: "/painel/insights",
+    acao: "Abrir Resultados",
+    tela: "resultados",
+    minutos: 1,
+  },
+  {
     id: "meio-a-meio",
     titulo: "Vender pizza meio a meio",
     resumo: "O cliente junta dois sabores e vê a pizza montada em 3D.",

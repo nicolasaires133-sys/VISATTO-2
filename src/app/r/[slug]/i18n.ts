@@ -273,6 +273,14 @@ const D = {
   cmpSub: { pt: "Os dois em tamanho real, lado a lado.", en: "Both true to size, side by side.", es: "Los dos en tamaño real, lado a lado." },
   cmpWith: { pt: "Comparar com", en: "Compare with", es: "Comparar con" },
   offline: { pt: "Sem internet. Você pode ver o cardápio. Para pedir, espere a conexão voltar.", en: "You're offline. Browse the menu; order when you're back online.", es: "Sin internet. Puedes ver el menú; pide cuando vuelva la conexión." },
+  invite: { pt: "Convidar alguém", en: "Invite someone", es: "Invitar a alguien" },
+  inviteBtn: { pt: "Convidar", en: "Invite", es: "Invitar" },
+  inviteSub: { pt: "A pessoa abre o prato em 3D e coloca na mesa dela.", en: "They open the dish in 3D and place it on their table.", es: "La persona abre el plato en 3D y lo pone en su mesa." },
+  inviteWa: { pt: "Mandar pelo WhatsApp", en: "Send on WhatsApp", es: "Enviar por WhatsApp" },
+  inviteSee: { pt: "Ver o convite", en: "Preview invite", es: "Ver la invitación" },
+  inviteOther: { pt: "Outro jeito", en: "Other ways", es: "Otra forma" },
+  seeTable: { pt: "Ver tudo na mesa", en: "See it all on the table", es: "Ver todo en la mesa" },
+  match: { pt: "{p}% disseram que veio igual ao 3D ({n} respostas)", en: "{p}% said it matched the 3D ({n} answers)", es: "{p}% dijo que llegó igual al 3D ({n} respuestas)" },
 } as const;
 
 export type Key = keyof typeof D;

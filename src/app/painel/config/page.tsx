@@ -53,6 +53,7 @@ export default function Config() {
     menu_style: (r.menu_style as string) || "moderno",
     surface: (r.surface as string) || "madeira",
     booking: lerReserva(r.booking) as { on: boolean; max: number; antes: number; aviso: string; fila: boolean },
+    match_on: r.match_on !== false,
     wifi_name: r.wifi_name || "",
     wifi_pass: r.wifi_pass || "",
     daily_goal: r.daily_goal_cents ? (r.daily_goal_cents / 100).toFixed(2).replace(".", ",") : "",
@@ -83,6 +84,7 @@ export default function Config() {
           service_pct: f.service_pct,
           delivery_zones: f.zones.filter((z: { name: string }) => z.name.trim()).map((z: { name: string; fee: string }) => ({ name: z.name, fee: z.fee })),
           free_delivery_cents: f.free_delivery || "0",
+          match_on: f.match_on,
           wifi_name: f.wifi_name,
           wifi_pass: f.wifi_pass,
           daily_goal_cents: f.daily_goal || "0",
@@ -173,6 +175,7 @@ export default function Config() {
           </div>
           <p className="mt-1.5 text-[13px] text-black/60">Aparece quando o cliente gira o prato na tela. Na câmera, a mesa é a dele.</p>
         </fieldset>
+        <SwitchRow on={f.match_on} onChange={(v) => set({ match_on: v })} title="Selo “veio igual ao 3D”" text="Quem recebeu o prato responde se veio igual. A nota aparece no cardápio a partir de 10 respostas, seja qual for." />
       </section>
 
       <StorePhotos logo={f.logo_url} cover={f.cover_url} name={f.name} color={f.primary_color} onChange={(patch) => set(patch)} />

@@ -2,6 +2,8 @@ import bcrypt from "bcryptjs";
 import { getDB, newId } from "@/lib/db";
 import { createSession, passwordProblem } from "@/lib/auth";
 import { ok, fail, slugify } from "@/lib/http";
+import { CASAS } from "@/lib/demoCasas";
+import { lerCor } from "@/lib/previa";
 import { allow, clientIp } from "@/lib/limit";
 
 export async function POST(req: Request) {
@@ -38,6 +40,10 @@ export async function POST(req: Request) {
      VALUES ($1,$2,$3,$4,$5,$6, NOW() + INTERVAL '7 days', NOW())`,
     [id, slug, name, email, hash, whatsapp]
   );
+  // veio da prévia da página inicial: começa com a mesma cor e o mesmo visual
+  const cor = lerCor(body.previa?.cor), casa = CASAS.find((c) => c.slug === body.previa?.exemplo);
+  if (cor || casa)
+    await db.query(`UPDATE restaurants SET primary_color=COALESCE(NULLIF($2,''), primary_color), menu_theme=$3, menu_style=$4, surface=$5 WHERE id=$1`, [id, cor, casa?.tema ?? "claro", casa?.estilo ?? "moderno", casa?.mesa ?? "madeira"]);
   await createSession(id);
   return ok({ id, slug });
 }

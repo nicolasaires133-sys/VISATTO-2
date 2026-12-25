@@ -11,6 +11,7 @@ import ARScene from "./home/ARScene";
 import Gallery from "./home/Gallery";
 import Exemplos from "./home/Exemplos";
 import MeioAMeio from "./home/MeioAMeio";
+import Previa from "./home/Previa";
 import ScanScene from "./home/ScanScene";
 import Story, { type StoryStep } from "./home/Story";
 import PanelShowcase from "./home/PanelShowcase";
@@ -58,6 +59,8 @@ const groups = [
       ["Mesa montada em um toque", "O cliente diz quantas pessoas são e recebe entrada, pratos, bebidas e sobremesa."],
       ["Sugestões na hora certa", "“Combina com” ao adicionar e antes de enviar o pedido."],
       ["Destaques por horário", "Almoço mostra o executivo; a noite, as pizzas e o vinho."],
+      ["Selo igual ao 3D", "Quem recebeu o prato diz se veio igual. A nota aparece no cardápio a partir de 10 respostas."],
+      ["Convite em 3D", "O cliente chama um amigo e o prato aparece na mesa de quem recebeu."],
       ["O pedido inteiro na mesa", "Antes de enviar, o cliente vê todos os pratos juntos, em tamanho real."],
       ["Cardápio na TV", "Os pratos giram em 3D na TV do salão, com o preço e o QR."],
       ["Cartão fidelidade", "Um selo por pedido. O prêmio é você quem escolhe."],
@@ -109,6 +112,8 @@ const faq = [
   { q: "É difícil de aprender?", a: "O painel tem um tour de um minuto no primeiro acesso, um botão Como usar em cada tela e uma página de ajuda com o passo a passo de cada tarefa, com os mesmos nomes dos botões. Dá para aprender sozinho e ensinar a equipe." },
   { q: "Funciona com sobremesa, bebida e porção?", a: "Sim. Pratos, lanches, pizzas, sobremesas, porções e combos ganham 3D. A gente combina com você quais pratos entram no seu cardápio 3D." },
   { q: "E se eu não quiser receber pedidos pelo celular?", a: "Você pode usar só como cardápio com os pratos em 3D. Os pedidos ligam e desligam com um botão, a qualquer hora." },
+  { q: "O que o Visatto tem que um cardápio digital comum não tem?", a: "O tamanho real. O cliente vê o prato na mesa dele pela câmera, sem baixar aplicativo. Ele também monta a pizza meio a meio em 3D, compara a broto com a grande lado a lado e vê o pedido inteiro na mesa antes de enviar. Depois que o prato chega, responde se veio igual, e essa nota aparece para os próximos clientes." },
+  { q: "Como sei se o 3D está dando resultado?", a: "O painel mostra quanto foi vendido de pratos que o cliente viu em 3D antes de pedir, quais são os mais vistos e quantos clientes disseram que o prato chegou igual." },
   { q: "O cliente pode reservar mesa pelo cardápio?", a: "Sim, e já está incluído nos planos. O cliente escolhe o dia, o horário e quantas pessoas. O pedido chega no painel, você confirma com um toque e avisa pelo WhatsApp. Se não quiser reservas, é só deixar desligado." },
 ];
 
@@ -133,6 +138,8 @@ export default function Home() {
       <MeioAMeio />
 
       <Exemplos />
+
+      <Previa />
 
       <Prova />
 

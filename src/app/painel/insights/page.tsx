@@ -94,6 +94,7 @@ export default function Insights() {
         </section>
       )}
 
+      <Retorno r={d.retorno} iguais={d.iguais} days={d.days} />
       <ArCard a={d.arStats} items={d.arItems} />
 
       <div className="mt-6 grid gap-4 lg:grid-cols-[1.4fr_1fr] [&>*]:min-w-0">
@@ -223,6 +224,31 @@ function Stat({ label, value, hint, accent }: { label: string; value: string; hi
       <p className="tnum mt-1 font-display text-[28px] font-extrabold leading-tight">{value}</p>
       <p className={`mt-1 text-[13px] ${accent ? "text-white/75" : "text-black/55"}`}>{hint}</p>
     </div>
+  );
+}
+
+/** O que o dono mostra para o sócio: quanto se vendeu de prato visto em 3D e se o prato chega como prometido. */
+function Retorno({ r, iguais, days }: { r?: { cents: number; qty: number; orders: number }; iguais?: { id: string; name: string; n: number; same: number }[]; days: number }) {
+  if (!r) return null;
+  const n = (iguais ?? []).reduce((s, x) => s + x.n, 0), same = (iguais ?? []).reduce((s, x) => s + x.same, 0);
+  const ruins = (iguais ?? []).filter((x) => x.n >= 5 && x.same / x.n < 0.8);
+  return (
+    <section className="card mt-6 grid gap-6 p-5 md:grid-cols-2">
+      <div>
+        <h2 className="flex items-center gap-2 text-[17px] font-bold"><Icon name="cube" size={19} /> Vendido depois de ver em 3D</h2>
+        <p className="tnum mt-2 font-display text-[38px] font-extrabold leading-none">{brl(r.cents)}</p>
+        <p className="mt-2 text-[14.5px] text-black/65">{r.qty ? `${r.qty} ${r.qty === 1 ? "prato" : "pratos"} em ${r.orders} ${r.orders === 1 ? "pedido" : "pedidos"} nos últimos ${days} dias. O cliente abriu o 3D do prato e depois pediu.` : `Nos últimos ${days} dias, nenhum pedido veio depois do 3D. Coloque o 3D nos pratos mais procurados.`}</p>
+        <p className="mt-1.5 text-[13px] text-black/60">Mostra o caminho do cliente. Parte dele pediria o prato de qualquer jeito.</p>
+      </div>
+      <div>
+        <h2 className="flex items-center gap-2 text-[17px] font-bold"><Icon name="check" size={19} /> Chegou igual ao 3D?</h2>
+        {n ? (<>
+          <p className="tnum mt-2 font-display text-[38px] font-extrabold leading-none">{Math.floor((same / n) * 100)}%</p>
+          <p className="mt-2 text-[14.5px] text-black/65">disseram que sim, em {n} {n === 1 ? "resposta" : "respostas"}. No cardápio, o selo aparece em cada prato com 10 respostas ou mais.</p>
+          {ruins.length > 0 && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2.5 text-[14px] text-amber-950">Confira a montagem de {ruins.slice(0, 3).map((x) => x.name).join(", ")}: vários clientes acharam diferente.</p>}
+        </>) : <p className="mt-2 text-[14.5px] text-black/65">Depois que o prato chega, o cliente responde na tela do pedido. As respostas aparecem aqui.</p>}
+      </div>
+    </section>
   );
 }
 

@@ -27,6 +27,7 @@ import { JuntosSheet, Montando, useMontar } from "./Juntos";
 import type { NaMesa } from "@/lib/juntar";
 import { SUPERFICIES } from "@/lib/superficie";
 import Totem from "./Totem";
+import ConvidarSheet from "./Convidar";
 import { FilaAviso } from "./fila/Fila";
 const DishViewer = dynamic(() => import("@/components/DishViewer"), { ssr: false });
 const Waiter = dynamic(() => import("./Waiter"), { ssr: false });
@@ -73,7 +74,7 @@ function flyToBag(from: Element | null, color: string) {
   setTimeout(() => dot.remove(), 900);
 }
 
-export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = false, totem = false, wifi = null, initial }: { slug: string; mesa: string; modo: string; prato?: string; equipe?: boolean; totem?: boolean; wifi?: { name: string; pass: string } | null; initial: MenuData }) {
+export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = false, totem = false, previa = null, wifi = null, initial }: { slug: string; mesa: string; modo: string; prato?: string; equipe?: boolean; totem?: boolean; previa?: import("@/lib/previa").Previa | null; wifi?: { name: string; pass: string } | null; initial: MenuData }) {
   // pedido lançado pela equipe: sacola e histórico separados por mesa, sem misturar com outro cliente
   const K = equipe ? `${slug}:equipe:${mesa}` : totem ? `${slug}:totem` : slug;
   const [big, setBig] = useBigText();
@@ -102,6 +103,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
   const [wifiOpen, setWifiOpen] = useState(false);
   const [together, setTogether] = useState<{ title: string; sub: string; list: NaMesa[] } | null>(null);
   const [offline, setOffline] = useState(false);
+  const [invite, setInvite] = useState<{ item: MenuItem; dia?: string; hora?: string } | null>(null);
   const [bookOpen, setBookOpen] = useState(false);
   const booking = useReserva(slug);
   const [totemOrder, setTotemOrder] = useState<number | null>(null);
@@ -371,6 +373,12 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
 
   return (
     <main data-estilo={r.menu_style || "moderno"} className="mx-auto min-h-dvh max-w-2xl bg-white pb-32 sm:my-0" style={{ ["--color-brand" as any]: color, ["--accent-light" as any]: color, ["--accent-dark" as any]: readableOnDark(color) }}>
+      {previa && (
+        <div className="flex items-center gap-3 px-4 py-2.5" style={{ background: "#141b2d", color: "#fff" }}>
+          <p className="min-w-0 flex-1 fs-13.5 leading-snug"><b>Prévia: {previa.casa}.</b> Os pratos são de exemplo.</p>
+          <a target="_top" href={`/cadastro?casa=${encodeURIComponent(previa.casa)}${previa.cor ? `&cor=${previa.cor.slice(1)}` : ""}&exemplo=${slug}`} className="inline-flex min-h-10 shrink-0 items-center rounded-full px-3.5 fs-13.5 font-bold" style={{ background: "#fff", color: "#141b2d" }}>Quero este</a>
+        </div>
+      )}
       {offline && <p role="status" className="sticky top-0 z-30 bg-amber-100 px-4 py-2.5 text-center fs-14 font-semibold text-amber-950">{t("offline")}</p>}
       {equipe && (
         <p className="flex items-center justify-between gap-3 bg-[#172033] px-4 py-2.5 fs-14 font-semibold text-white">
@@ -497,7 +505,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
           )}
 
           {booking.mine && !equipe && !totem && (
-            <CartaoReserva mine={booking.mine} lang={lang} t={t} onHide={() => booking.set(null)} onCancel={() => api(`/api/r/${slug}/reservas`, { body: { cancelar: booking.mine!.id } }).then(() => booking.set({ ...booking.mine!, status: "cancelada" })).catch((e) => flash(e.message))} />
+            <CartaoReserva onInvite={() => { const it = items.find((i) => i.available && i.model && (i.featured || i.popular)) ?? items.find((i) => i.available && i.model) ?? items[0]; if (it) setInvite({ item: it, dia: booking.mine!.day, hora: booking.mine!.hour }); }} mine={booking.mine} lang={lang} t={t} onHide={() => booking.set(null)} onCancel={() => api(`/api/r/${slug}/reservas`, { body: { cancelar: booking.mine!.id } }).then(() => booking.set({ ...booking.mine!, status: "cancelada" })).catch((e) => flash(e.message))} />
           )}
           {r.booking?.on && !fromQr && !equipe && !totem && !(booking.mine && ["pedida", "confirmada"].includes(booking.mine.status)) && (
             <button type="button" onClick={() => setBookOpen(true)} className="flex w-full items-center gap-3 rounded-2xl bg-white p-3.5 text-left ring-1 ring-black/[0.08] transition active:scale-[0.99] hover:bg-black/[0.02]">
@@ -778,6 +786,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
           color={color}
           onClose={() => setBuildOpen(false)}
           onOpen={(x) => { setBuildOpen(false); setDetail(x); }}
+          onSee={(list) => setTogether({ title: t("seeTable"), sub: t("seeAllSub"), list })}
           onAdd={(list) => { list.forEach((l) => addToCart(l.item.id, l.qty, "", false, true)); setBuildOpen(false); setCartOpen(true); flash(t("buildDone")); }}
         />
       )}
@@ -857,6 +866,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
           onAddPair={(id) => addToCart(id, 1, "", false, true)}
           halves={items.filter((o) => podeMeio(byId.get(detail.id) ?? detail, o, !!categories.find((c) => c.id === detail.category_id)?.half))}
           sizes={((byId.get(detail.id) ?? detail).sizes ?? []).map((id) => byId.get(id)!).filter((x) => x?.model)}
+          onInvite={totem || equipe || previa ? undefined : () => setInvite({ item: byId.get(detail.id) ?? detail })}
           onCompare={(o) => { const me = byId.get(detail.id) ?? detail; setTogether({ title: t("cmp"), sub: t("cmpSub"), list: [me, o].map((x) => ({ glb: x.model!.glb, nome: name(x) })) }); }}
           onAdd={(qty, notes, opts, half) => {
             if (editLine && editLine.line.itemId === detail.id) {
@@ -955,6 +965,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
             save(`gia:${K}:hist`, h);
             if (equipe) return router.push("/painel");
             if (totem) { setCartOpen(false); setTotemOrder(number); return; }
+            if (previa) { setCartOpen(false); flash("Pedido de teste enviado. No seu restaurante, ele chega no painel."); return; }
             router.push(`/r/${slug}/pedido/${id}`);
           }}
         />
@@ -963,6 +974,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
       {!equipe && !totem && <FilaAviso slug={slug} color={color} />}
 
       {/* por cima da sacola e do prato aberto */}
+      {invite && <ConvidarSheet slug={slug} prato={invite.item.id} nome={name(invite.item)} casa={r.name} color={color} t={t} inicial={invite.dia ? { dia: invite.dia, hora: invite.hora ?? "" } : undefined} onClose={() => setInvite(null)} />}
       {together && <JuntosSheet {...together} t={t} color={color} surface={r.surface} ar={!totem} onClose={() => setTogether(null)} />}
     </main>
   );
@@ -1047,6 +1059,7 @@ function ItemSheet({
   halves,
   sizes,
   onCompare,
+  onInvite,
   onClose,
   onOpen,
   onAdd,
@@ -1075,6 +1088,7 @@ function ItemSheet({
   halves: MenuItem[];
   sizes: MenuItem[];
   onCompare: (o: MenuItem) => void;
+  onInvite?: () => void;
   onClose: () => void;
   onOpen: (x: MenuItem) => void;
   onAdd: (qty: number, notes: string, opts?: Picks, half?: string) => void;
@@ -1214,7 +1228,10 @@ function ItemSheet({
               </div>
             )}
             {!half && item.caption && <p className="mt-1 fs-15 font-semibold" style={{ color: `color-mix(in srgb, var(--accent-ink) 85%, var(--ink-mix, #172033))` }}>{item.caption}</p>}
-            {half ? [item, half].map((x) => tr(x, lang).description && <p key={x.id} className="mt-2 fs-15 leading-relaxed text-black/70"><b>{tr(x, lang).name}:</b> {tr(x, lang).description}</p>) : description && <p className="mt-2 fs-15.5 leading-relaxed text-black/70">{description}</p>}
+            {!half && item.match && (
+                  <p className="mt-2 flex items-center gap-1.5 fs-14 font-semibold text-emerald-900"><Icon name="check" size={16} stroke={2.6} /> {t("match", { p: item.match.pct, n: item.match.n })}</p>
+                )}
+                {half ? [item, half].map((x) => tr(x, lang).description && <p key={x.id} className="mt-2 fs-15 leading-relaxed text-black/70"><b>{tr(x, lang).name}:</b> {tr(x, lang).description}</p>) : description && <p className="mt-2 fs-15.5 leading-relaxed text-black/70">{description}</p>}
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
               <Pill>{t("servesLong", { n: item.serves, p: item.serves === 1 ? t("person") : t("people") })}</Pill>
               {item.tags.map((tag) => <TagPill key={tag} tag={tag} />)}
@@ -1227,6 +1244,9 @@ function ItemSheet({
                 <button type="button" disabled={shooting} onClick={async () => { const el = stage.current?.querySelector<HTMLElement>("model-viewer"); if (!el) return; setShooting(true); await onPhoto(el); setShooting(false); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-black/[0.06] px-3 fs-13 font-semibold text-black/75 disabled:opacity-50">
                   <Icon name="image" size={15} stroke={2} /> {t("sendPhoto")}
                 </button>
+              )}
+              {onInvite && !half && (
+                <button type="button" onClick={onInvite} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-black/[0.06] px-3 fs-13 font-semibold text-black/75"><Icon name="users" size={15} stroke={2} /> {t("inviteBtn")}</button>
               )}
               <Ouvir lang={lang} t={t} text={[name, item.caption, description, brl(basePrice(item)), allergens.length ? t("contains", { list: allergens.map((a) => allergenLabel(a, lang)).join(", ") }) : ""].filter(Boolean).join(". ")} />
             </div>

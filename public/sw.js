@@ -38,7 +38,7 @@ self.addEventListener("fetch", (e) => {
   if (r.method !== "GET" || r.headers.has("range")) return;
   const nosso = u.origin === self.location.origin;
   // página do cardápio e os dados dele; pedido, conta, fila e painel ficam sempre na rede
-  if (nosso && ((r.mode === "navigate" && /^\/r\/[\w-]+$/.test(u.pathname)) || /^\/api\/r\/[\w-]+$/.test(u.pathname))) return e.respondWith(redeAntes(e, u.origin + u.pathname));
+  if (nosso && !u.searchParams.has("casa") && ((r.mode === "navigate" && /^\/r\/[\w-]+$/.test(u.pathname)) || /^\/api\/r\/[\w-]+$/.test(u.pathname))) return e.respondWith(redeAntes(e, u.origin + u.pathname));
   if (r.mode === "navigate") return e.respondWith(fetch(r).catch(SEM_NET));
   const fixo = nosso ? /^\/(_next\/static|demo|mesas|luz)\//.test(u.pathname) : /\.public\.blob\.vercel-storage\.com$/.test(u.hostname);
   if (!fixo) return;

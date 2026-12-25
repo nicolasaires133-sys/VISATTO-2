@@ -6,7 +6,6 @@ import { demoFile } from "@/lib/demoModels";
 import { TableFloor } from "./Backdrop";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import SeeOnTable from "./SeeOnTable";
 import Model, { type ModelHandle } from "./Model";
 import { lerp, seg, useScrollScene } from "./useScroll";
 
@@ -88,7 +87,7 @@ export default function Hero() {
         <div className="absolute inset-x-0 bottom-[7vh] flex flex-col items-center gap-5 px-5" style={{ opacity: "var(--a)" }}>
           <div className="flex flex-wrap justify-center gap-3">
             <Link href="/cadastro" className="cine-btn">Criar meu cardápio grátis</Link>
-            <SeeOnTable prato="pizza" label="Ver em 3D" icon="cube" />
+            <a href="#previa" className="cine-btn-ghost">Ver com o nome da minha casa</a>
           </div>
           <span className="flex items-center gap-2 text-[13px] text-white/60"><span className="scroll-cue" aria-hidden /> Role para ver</span>
         </div>

@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { lerCasa, lerCor } from "@/lib/previa";
 import { api } from "@/lib/client";
 import AuthShell from "@/components/AuthShell";
 import PasswordField from "@/components/PasswordField";
@@ -12,12 +13,19 @@ export default function Cadastro() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // veio da prévia: o cadastro já traz o nome, a cor e o jeito do exemplo
+  const [previa, setPrevia] = useState<{ cor: string; exemplo: string } | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search), casa = lerCasa(q.get("casa"));
+    if (casa) { setF((x) => ({ ...x, name: x.name || casa })); setPrevia({ cor: lerCor(q.get("cor")), exemplo: q.get("exemplo") ?? "" }); }
+  }, []);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr("");
     setBusy(true);
     try {
-      await api("/api/auth/signup", { body: f });
+      await api("/api/auth/signup", { body: { ...f, previa } });
       router.push("/painel");
     } catch (e: any) {
       setErr(e.message);
@@ -28,6 +36,7 @@ export default function Cadastro() {
   return (
     <AuthShell title="Crie o cardápio do seu restaurante" sub="7 dias grátis, sem cartão. Leva um minuto." side="O cardápio digital do seu restaurante começa aqui.">
       <form onSubmit={submit} className="space-y-4">
+        {previa && <p className="flex items-center gap-2.5 rounded-xl bg-cream px-3.5 py-3 text-[14.5px]">{previa.cor && <span aria-hidden className="h-6 w-6 shrink-0 rounded-full" style={{ background: previa.cor }} />} Seu cardápio já começa com a cor e o visual da prévia.</p>}
         <div>
           <label className="label" htmlFor="nome">Nome do restaurante</label>
           <input id="nome" className="input h-12" autoComplete="organization" maxLength={80} required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Ex.: Cantina da Nonna" />

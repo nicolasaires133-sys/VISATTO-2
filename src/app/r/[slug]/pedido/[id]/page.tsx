@@ -6,6 +6,7 @@ import Link from "next/link";
 import { api } from "@/lib/client";
 import Icon from "@/components/Icon";
 import { brl, PAYMENT_LABEL } from "@/lib/format";
+import Igual from "../../Igual";
 import Rate from "../../Rate";
 import Stamps from "../../Stamps";
 import { save, useBigText, useMenuTheme } from "../../parts";
@@ -305,6 +306,8 @@ export default function Pedido({ params }: { params: Promise<{ slug: string; id:
           <Stamps n={loyalty.stamps} goal={loyalty.goal} color={color} />
         </section>
       )}
+
+      {done && d.iguais?.length > 0 && <Igual slug={slug} order={id} items={d.iguais} color={color} />}
 
       {(o.status === "pronto" || o.status === "saiu" || done) && <Rate slug={slug} id={id} initial={o.stars} color={color} name={r.name} />}
 

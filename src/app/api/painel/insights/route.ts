@@ -109,8 +109,23 @@ export async function GET(req: Request) {
     [r.id]
   );
 
+  // vendas de pratos que a mesma pessoa viu em 3D antes de pedir (até 24 h antes)
+  const [retorno] = await db.query(
+    `SELECT COALESCE(SUM(oi.qty*oi.price_cents),0)::int AS cents, COALESCE(SUM(oi.qty),0)::int AS qty, COUNT(DISTINCT o.id)::int AS orders
+       FROM order_items oi JOIN orders o ON o.id=oi.order_id
+      WHERE o.restaurant_id=$1 AND o.status <> 'cancelado' AND o.session_id <> '' AND o.created_at > ${since}
+        AND EXISTS (SELECT 1 FROM events e WHERE e.restaurant_id=$1 AND e.session_id=o.session_id AND e.item_id=oi.item_id AND e.type IN ('view3d','ar')
+                       AND e.created_at <= o.created_at AND e.created_at > o.created_at - INTERVAL '24 hours')`,
+    [r.id]
+  );
+  const iguais = await db.query(
+    `SELECT i.id, i.name, COUNT(*)::int AS n, COUNT(*) FILTER (WHERE k.same)::int AS same FROM dish_checks k JOIN items i ON i.id=k.item_id
+      WHERE k.restaurant_id=$1 AND k.created_at > NOW() - INTERVAL '365 days' GROUP BY i.id, i.name ORDER BY n DESC, i.name LIMIT 30`,
+    [r.id]
+  );
+
   const week = await weekly(db, r.id, engRows);
-  return ok({ days, totals, ticketAi, chats, topItems, daily, hours, recentQuestions, arStats, arItems, engineering: planState(r).pro ? engineering : null, feedback: { ...fb, comments }, week });
+  return ok({ days, totals, ticketAi, chats, topItems, daily, hours, recentQuestions, arStats, arItems, retorno, iguais, engineering: planState(r).pro ? engineering : null, feedback: { ...fb, comments }, week });
 }
 
 /** Resumo da semana em frases curtas, cada uma com uma ação. Feito por regras: não custa IA. */

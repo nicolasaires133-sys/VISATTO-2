@@ -80,6 +80,7 @@ export default function Administracao() {
   return (
     <div>
       <PageHead title="Administração" sub={`${paying.length} ${paying.length === 1 ? "assinante" : "assinantes"}, ${d.restaurants.filter((r) => r.state.status === "teste").length} em teste. Recebido neste mês: ${brl(d.received)}.`}>
+        <Link href="/painel/equipe/previa" className="btn-primary h-11"><Icon name="phone" size={17} /> Criar prévia</Link>
         <Link href="/painel/equipe/proposta" className="btn-dark h-11"><Icon name="receipt" size={17} /> Criar proposta</Link>
       </PageHead>
       {!d.empresa.pix_key && tab !== "empresa" && <div className="mt-5"><Notice tone="warn">Falta a chave Pix da empresa: sem ela, os restaurantes não conseguem pagar pelo painel. <button className="font-semibold underline" onClick={() => setTab("empresa")}>Preencher agora</button></Notice></div>}

@@ -8,8 +8,9 @@ import { basePrice } from "@/lib/options";
 import { tr, type Lang } from "@/lib/sell";
 import type { T } from "./i18n";
 import { CloseButton, Sheet, Stepper, Thumb } from "./parts";
+import type { NaMesa } from "@/lib/juntar";
 
-export function MontarSheet({ items, categories, lang, t, color, onClose, onOpen, onAdd }: { items: PublicItem[]; categories: Category[]; lang: Lang; t: T; color: string; onClose: () => void; onOpen: (i: PublicItem) => void; onAdd: (l: Line[]) => void }) {
+export function MontarSheet({ items, categories, lang, t, color, onClose, onOpen, onAdd, onSee }: { items: PublicItem[]; categories: Category[]; lang: Lang; t: T; color: string; onClose: () => void; onOpen: (i: PublicItem) => void; onAdd: (l: Line[]) => void; onSee: (l: NaMesa[]) => void }) {
   const [people, setPeople] = useState(2);
   const [seed, setSeed] = useState(1);
   const [veg, setVeg] = useState(false);
@@ -59,7 +60,10 @@ export function MontarSheet({ items, categories, lang, t, color, onClose, onOpen
           })}
         </ul>
         {list.length > 0 && (
-          <button type="button" onClick={() => setSeed((s) => s + 1)} className="btn-ghost mt-3 h-11 w-full"><Icon name="refresh" size={17} /> {t("buildAgain")}</button>
+          <>
+          {on.filter((l) => l.item.model).length >= 2 && <button type="button" onClick={() => onSee(on.filter((l) => l.item.model).map((l) => ({ glb: l.item.model!.glb, nome: tr(l.item, lang).name, qtd: l.qty })))} className="btn-dark mt-3 h-12 w-full"><Icon name="cube" size={18} /> {t("seeTable")}</button>}
+          <button type="button" onClick={() => setSeed((s) => s + 1)} className="btn-ghost mt-2.5 h-11 w-full"><Icon name="refresh" size={17} /> {t("buildAgain")}</button>
+          </>
         )}
       </div>
       {list.length > 0 && (
