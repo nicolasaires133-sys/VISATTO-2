@@ -12,7 +12,7 @@ import { lerReserva } from "./reservas";
 export async function loadMenu(restaurantId: string, opts: { withImages?: boolean; raw?: boolean } = {}) {
   const db = await getDB();
   const categories = await db.query<Category>(
-    `SELECT id, name, position, translations, icon FROM categories WHERE restaurant_id = $1 ORDER BY position, name`,
+    `SELECT id, name, position, translations, icon, COALESCE(half, FALSE) AS half FROM categories WHERE restaurant_id = $1 ORDER BY position, name`,
     [restaurantId]
   );
   const items = await db.query<MenuItem>(
@@ -138,7 +138,15 @@ export async function popularItems(restaurantId: string): Promise<Set<string>> {
 }
 
 /** Versão pública do cardápio: só expõe o 3D de pratos com modelo publicado. */
+/** Pratos com 3D da mesma parte do cardápio, mas de outro tamanho: dá para comparar lado a lado (o cliente não recebe as medidas). */
+function outrosTamanhos(items: MenuItem[]) {
+  const w = (i: MenuItem) => (i.model_published && i.model_status === "pronto" && i.available ? Math.max(i.model_dims?.w ?? 0, i.model_dims?.d ?? 0) : 0);
+  return new Map(items.map((i) => [i.id, w(i) ? items.filter((o) => o.id !== i.id && o.category_id && o.category_id === i.category_id && w(o) && Math.abs(w(o) - w(i)) / Math.max(w(o), w(i)) > 0.12).sort((a, b) => nomeIgual(b, i) - nomeIgual(a, i)).slice(0, 4).map((o) => o.id) : []]));
+}
+const nomeIgual = (a: MenuItem, b: MenuItem) => { const s = new Set(b.name.toLowerCase().split(/\s+/)); return a.name.toLowerCase().split(/\s+/).filter((x) => s.has(x)).length; };
+
 export function publicItems(items: MenuItem[], bought?: Map<string, string[]>, popular?: Set<string>) {
+  const tam = outrosTamanhos(items);
   return items.map((i) => {
     const has3d = i.model_published && i.model_status === "pronto" && !!i.model_glb_url;
     return {
@@ -171,6 +179,7 @@ export function publicItems(items: MenuItem[], bought?: Map<string, string[]>, p
       popular: popular?.has(i.id) ?? false,
       week_days: i.week_days ?? [],
       off_day: Boolean(i.off_day),
+      sizes: tam.get(i.id) ?? [],
       // as medidas (cm) ficam só no painel: o cliente vê o prato em tamanho real, sem números
       model: has3d ? { glb: i.model_glb_url, usdz: i.model_usdz_url || "", dims: null, pins: i.model_pins ?? [] } : null,
     };

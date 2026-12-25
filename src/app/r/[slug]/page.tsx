@@ -20,7 +20,8 @@ type Props = {
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { slug } = await params;
   const { prato } = await searchParams;
-  const menu = await menuOf(slug).catch(() => null);
+  let menu = await menuOf(slug).catch(() => null);
+  if (!menu && DEMOS.includes(slug)) { await ensureDemoOnce(slug); menu = await publicMenu(slug).catch(() => null); }
   if (!menu) return { title: "Cardápio não encontrado" };
   const r = menu.restaurant;
   const with3d = menu.items.filter((i) => i.model).length;

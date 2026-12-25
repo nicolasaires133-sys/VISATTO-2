@@ -22,8 +22,12 @@ import { makeT, type T } from "./i18n";
 import { MontarSheet, Ouvir, WifiSheet } from "./Extras";
 import { CartaoReserva, ReservarSheet, useReserva } from "./Reservar";
 import { nomesDosDias } from "@/lib/dias";
+import { nomeMeio, podeMeio, precoMeio } from "@/lib/meio";
+import { JuntosSheet, Montando, useMontar } from "./Juntos";
+import type { NaMesa } from "@/lib/juntar";
 import { SUPERFICIES } from "@/lib/superficie";
 import Totem from "./Totem";
+import { FilaAviso } from "./fila/Fila";
 const DishViewer = dynamic(() => import("@/components/DishViewer"), { ssr: false });
 const Waiter = dynamic(() => import("./Waiter"), { ssr: false });
 
@@ -96,6 +100,8 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
   const [callOpen, setCallOpen] = useState(false);
   const [buildOpen, setBuildOpen] = useState(false);
   const [wifiOpen, setWifiOpen] = useState(false);
+  const [together, setTogether] = useState<{ title: string; sub: string; list: NaMesa[] } | null>(null);
+  const [offline, setOffline] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
   const booking = useReserva(slug);
   const [totemOrder, setTotemOrder] = useState<number | null>(null);
@@ -116,6 +122,16 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
   const loaded = useRef(false);
   const tabsRef = useRef<HTMLDivElement>(null);
   const clickedTab = useRef(0);
+
+  // sem internet (sinal ruim no salão): o cardápio já visto continua abrindo
+  useEffect(() => {
+    navigator.serviceWorker?.register("/sw.js").catch(() => {});
+    const f = () => setOffline(!navigator.onLine);
+    f();
+    window.addEventListener("online", f);
+    window.addEventListener("offline", f);
+    return () => { window.removeEventListener("online", f); window.removeEventListener("offline", f); };
+  }, []);
 
   // estado salvo no aparelho + cardápio atualizado (preço e disponibilidade mudam durante o serviço)
   useEffect(() => {
@@ -199,9 +215,9 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
   const kindOf = (catId: string | null): Kind => kinds.get(catId ?? "") ?? "principal";
   const daypart = useMemo(() => daypartAt(hourIn()), [now]); // eslint-disable-line react-hooks/exhaustive-deps
   const name = (i: MenuItem) => tr(i, lang).name;
-  const lines = cart.filter((l) => byId.get(l.itemId)?.available);
+  const lines = cart.filter((l) => byId.get(l.itemId)?.available && (!l.half || byId.get(l.half)?.available));
   const count = lines.reduce((s, l) => s + l.qty, 0);
-  const subtotal = lines.reduce((s, l) => s + unitOf(byId.get(l.itemId)!, l.opts) * l.qty, 0);
+  const subtotal = lines.reduce((s, l) => s + unitOf(byId.get(l.itemId)!, l.opts, byId.get(l.half ?? "")) * l.qty, 0);
   const qtyOf = (id: string) => lines.reduce((s, l) => s + (l.itemId === id ? l.qty : 0), 0);
 
   // filtros de dieta: só aparecem os que existem nas etiquetas do cardápio
@@ -304,7 +320,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
     toastTimer.current = setTimeout(() => setToast(""), 2000);
   }
 
-  function addToCart(itemId: string, qty = 1, notes = "", viaAi = false, viaSuggest = false, from?: Element | null, opts?: Picks) {
+  function addToCart(itemId: string, qty = 1, notes = "", viaAi = false, viaSuggest = false, from?: Element | null, opts?: Picks, half?: string) {
     const item = byId.get(itemId);
     if (!item || !item.available) return;
     // prato com escolha obrigatória (tamanho, ponto...): abre a folha do prato para a pessoa escolher
@@ -318,15 +334,15 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
     flyToBag(from ?? null, color);
     const key = picksKey(opts);
     setCart((c) => {
-      const i = c.findIndex((l) => l.itemId === itemId && l.notes === notes && picksKey(l.opts) === key);
+      const i = c.findIndex((l) => l.itemId === itemId && l.notes === notes && picksKey(l.opts) === key && (l.half ?? "") === (half ?? ""));
       if (i >= 0) {
         const copy = [...c];
         copy[i] = { ...copy[i], qty: Math.min(50, copy[i].qty + qty), viaAi: copy[i].viaAi || viaAi, viaSuggest: copy[i].viaSuggest || viaSuggest };
         return copy;
       }
-      return [...c, { itemId, qty, notes, viaAi, viaSuggest, ...(opts && Object.keys(opts).length ? { opts } : {}) }];
+      return [...c, { itemId, qty, notes, viaAi, viaSuggest, ...(opts && Object.keys(opts).length ? { opts } : {}), ...(half ? { half } : {}) }];
     });
-    flash(t("added", { name: `${qty > 1 ? `${qty}x ` : ""}${name(item)}` }));
+    flash(t("added", { name: `${qty > 1 ? `${qty}x ` : ""}${lineName(item, byId.get(half ?? ""), lang)}` }));
   }
   /** pratos em 3D da mesma parte do cardápio, para trocar sem sair da câmera (o atual vem primeiro) */
   const arList = (cur: MenuItem) =>
@@ -355,6 +371,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
 
   return (
     <main data-estilo={r.menu_style || "moderno"} className="mx-auto min-h-dvh max-w-2xl bg-white pb-32 sm:my-0" style={{ ["--color-brand" as any]: color, ["--accent-light" as any]: color, ["--accent-dark" as any]: readableOnDark(color) }}>
+      {offline && <p role="status" className="sticky top-0 z-30 bg-amber-100 px-4 py-2.5 text-center fs-14 font-semibold text-amber-950">{t("offline")}</p>}
       {equipe && (
         <p className="flex items-center justify-between gap-3 bg-[#172033] px-4 py-2.5 fs-14 font-semibold text-white">
           <span>Pedido lançado pela equipe · Mesa {mesa}</span>
@@ -828,7 +845,7 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
               else { await navigator.clipboard.writeText(url); flash(t("linkCopied")); }
             } catch {}
           }}
-          initial={editLine && editLine.line.itemId === detail.id ? { qty: editLine.line.qty, notes: editLine.line.notes, picks: editLine.line.opts } : undefined}
+          initial={editLine && editLine.line.itemId === detail.id ? { qty: editLine.line.qty, notes: editLine.line.notes, picks: editLine.line.opts, half: editLine.line.half } : undefined}
           onClose={() => {
             setDetail(null);
             if (editLine) {
@@ -838,17 +855,20 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
           }}
           onOpen={(x) => { setEditLine(null); setDetail(x); }}
           onAddPair={(id) => addToCart(id, 1, "", false, true)}
-          onAdd={(qty, notes, opts) => {
+          halves={items.filter((o) => podeMeio(byId.get(detail.id) ?? detail, o, !!categories.find((c) => c.id === detail.category_id)?.half))}
+          sizes={((byId.get(detail.id) ?? detail).sizes ?? []).map((id) => byId.get(id)!).filter((x) => x?.model)}
+          onCompare={(o) => { const me = byId.get(detail.id) ?? detail; setTogether({ title: t("cmp"), sub: t("cmpSub"), list: [me, o].map((x) => ({ glb: x.model!.glb, nome: name(x) })) }); }}
+          onAdd={(qty, notes, opts, half) => {
             if (editLine && editLine.line.itemId === detail.id) {
               const o = opts && Object.keys(opts).length ? opts : undefined;
-              setCart((c) => c.map((l, i) => (i === editLine.idx ? { ...l, qty, notes, opts: o } : l)));
+              setCart((c) => c.map((l, i) => (i === editLine.idx ? { ...l, qty, notes, opts: o, half } : l)));
               setEditLine(null);
               setDetail(null);
               setCartOpen(true);
               flash(t("saveChange"));
               return;
             }
-            addToCart(detail.id, qty, notes, false, false, null, opts ?? {});
+            addToCart(detail.id, qty, notes, false, false, null, opts ?? {}, half);
             setDetail(null);
           }}
         />
@@ -905,6 +925,10 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
           suggestions={suggestFor(lines.map((l) => l.itemId), 3)}
           onAddSuggestion={(id) => addToCart(id, 1, "", false, true)}
           onOpenItem={(x) => { setCartOpen(false); setDetail(x); }}
+          onSeeAll={(() => {
+            const list = lines.filter((l) => byId.get(l.itemId)?.model && (!l.half || byId.get(l.half)?.model)).map((l) => { const a = byId.get(l.itemId)!, b = byId.get(l.half ?? ""); return { glb: a.model!.glb, meia: b?.model?.glb, nome: lineName(a, b, lang), qtd: l.qty }; });
+            return list.reduce((n, x) => n + x.qtd, 0) >= 2 ? () => setTogether({ title: t("seeAll"), sub: t("seeAllSub"), list }) : undefined;
+          })()}
           onEdit={(idx) => {
             const l = cart[idx];
             const it = l && byId.get(l.itemId);
@@ -935,6 +959,11 @@ export default function CustomerApp({ slug, mesa, modo, prato = "", equipe = fal
           }}
         />
       )}
+
+      {!equipe && !totem && <FilaAviso slug={slug} color={color} />}
+
+      {/* por cima da sacola e do prato aberto */}
+      {together && <JuntosSheet {...together} t={t} color={color} surface={r.surface} ar={!totem} onClose={() => setTogether(null)} />}
     </main>
   );
 }
@@ -1015,6 +1044,9 @@ function ItemSheet({
   paused,
   sub,
   goesWith,
+  halves,
+  sizes,
+  onCompare,
   onClose,
   onOpen,
   onAdd,
@@ -1039,9 +1071,13 @@ function ItemSheet({
   paused: boolean;
   sub?: MenuItem;
   goesWith: MenuItem[];
+  /** sabores para fazer meio a meio com este */
+  halves: MenuItem[];
+  sizes: MenuItem[];
+  onCompare: (o: MenuItem) => void;
   onClose: () => void;
   onOpen: (x: MenuItem) => void;
-  onAdd: (qty: number, notes: string, opts?: Picks) => void;
+  onAdd: (qty: number, notes: string, opts?: Picks, half?: string) => void;
   onAddPair: (id: string) => void;
   onTrack: (type: "view3d" | "ar") => void;
   surface?: PublicRestaurant["surface"];
@@ -1055,15 +1091,21 @@ function ItemSheet({
   onFav: () => void;
   onShare: () => void;
   /** editando um item do carrinho: começa com o que a pessoa já tinha escolhido */
-  initial?: { qty: number; notes: string; picks?: Picks };
+  initial?: { qty: number; notes: string; picks?: Picks; half?: string };
 }) {
   const [qty, setQty] = useState(initial?.qty ?? 1);
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [picks, setPicks] = useState<Picks>(initial?.picks ?? {});
   const [tried, setTried] = useState(false);
   const groups = item.options ?? [];
-  const priced = priceWith(item, picks);
-  const unit = priced.ok ? priced.unit : basePrice(item);
+  const [halfErr, setHalfErr] = useState("");
+  const [halfOn, setHalfOn] = useState(Boolean(initial?.half));
+  const [halfId, setHalfId] = useState(initial?.half ?? "");
+  const half = halfOn ? halves.find((h) => h.id === halfId) : undefined;
+  const priced = half ? precoMeio(item, half, picks) : priceWith(item, picks);
+  const unit = priced.ok ? priced.unit : half ? Math.floor((basePrice(item) + basePrice(half)) / 2) : basePrice(item);
+  const both3d = item.model && half?.model;
+  const join = useMontar(both3d ? `${item.id}+${half!.id}` : "", both3d ? () => import("@/lib/juntar").then((j) => j.meioAMeio(item.model!.glb, half!.model!.glb)) : null);
   const missing = groups.find((g) => (picks[g.id]?.length ?? 0) < g.min);
   function toggle(gid: string, cid: string, max: number) {
     setPicks((p) => {
@@ -1080,7 +1122,9 @@ function ItemSheet({
       document.getElementById(`grp-${missing.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    onAdd(qty, notes.trim(), priced.ok ? priced.picks : {});
+    // o outro sabor não tem o tamanho escolhido
+    if (half && !priced.ok) return setHalfErr(priced.error);
+    onAdd(qty, notes.trim(), priced.ok ? priced.picks : {}, half?.id);
   }
   const [shooting, setShooting] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
@@ -1095,12 +1139,17 @@ function ItemSheet({
   // a lista fica parada enquanto a folha está aberta (o item adicionado vira "no pedido", não some)
   const [pairsList] = useState(goesWith);
   const { name, description } = tr(item, lang);
-  const allergens = item.allergens ?? [];
+  const allergens = [...new Set([...(item.allergens ?? []), ...(half?.allergens ?? [])])];
+  const knows = item.allergens_known && (!half || half.allergens_known);
   return (
     <Sheet onClose={onClose} label={name}>
       <div className="overflow-y-auto">
         <div className="relative">
-          {item.model && view === "3d" ? (
+          {both3d && view === "3d" ? (
+            <div ref={stage} className="p-3 pb-0">
+              {join.m ? <DishViewer key={join.m.glb} model={join.m} alt={`${name} / ${tr(half!, lang).name}`} color={color} height={300} hideDims hot orbit="0deg 50deg 94%" surface={surface} showArButton={!totem} onEvent={onTrack} arText={{ searching: t("arSearching"), hint: t("arHint"), drag: t("arDrag"), top: t("viewTop"), side: t("viewSide"), close: t("viewClose"), inside: t("inside") }} /> : <Montando t={t} err={join.err} />}
+            </div>
+          ) : item.model && view === "3d" ? (
             <div ref={stage} className="p-3 pb-0">
               <DishViewer
                 surface={surface}
@@ -1152,10 +1201,10 @@ function ItemSheet({
         <div className="space-y-5 p-5">
           <div>
             <div className="flex items-start justify-between gap-4">
-              <h3 className="fs-24 font-extrabold leading-tight">{name}</h3>
+              <h3 className="fs-24 font-extrabold leading-tight">{half ? nomeMeio(name, tr(half, lang).name) : name}</h3>
               <div className="shrink-0 pt-1 text-right">
-                <p className="tnum font-display fs-20 font-bold" style={{ color: "var(--accent-ink)" }}>{brl(basePrice(item))}</p>
-                {basePrice(item) < item.price_cents && <p className="tnum fs-13 text-black/60 line-through">{brl(item.price_cents)}</p>}
+                <p className="tnum font-display fs-20 font-bold" style={{ color: "var(--accent-ink)" }}>{brl(half ? Math.floor((basePrice(item) + basePrice(half)) / 2) : basePrice(item))}</p>
+                {!half && basePrice(item) < item.price_cents && <p className="tnum fs-13 text-black/60 line-through">{brl(item.price_cents)}</p>}
               </div>
             </div>
             {(promoActive(item.promo ?? null, item.price_cents) || item.popular) && (
@@ -1164,12 +1213,17 @@ function ItemSheet({
                 {item.popular && <PopularPill t={t} />}
               </div>
             )}
-            {item.caption && <p className="mt-1 fs-15 font-semibold" style={{ color: `color-mix(in srgb, var(--accent-ink) 85%, var(--ink-mix, #172033))` }}>{item.caption}</p>}
-            {description && <p className="mt-2 fs-15.5 leading-relaxed text-black/70">{description}</p>}
+            {!half && item.caption && <p className="mt-1 fs-15 font-semibold" style={{ color: `color-mix(in srgb, var(--accent-ink) 85%, var(--ink-mix, #172033))` }}>{item.caption}</p>}
+            {half ? [item, half].map((x) => tr(x, lang).description && <p key={x.id} className="mt-2 fs-15 leading-relaxed text-black/70"><b>{tr(x, lang).name}:</b> {tr(x, lang).description}</p>) : description && <p className="mt-2 fs-15.5 leading-relaxed text-black/70">{description}</p>}
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
               <Pill>{t("servesLong", { n: item.serves, p: item.serves === 1 ? t("person") : t("people") })}</Pill>
               {item.tags.map((tag) => <TagPill key={tag} tag={tag} />)}
-              {item.model && view === "3d" && !totem && (
+              {!half && sizes.map((o) => (
+                <button key={o.id} type="button" onClick={() => onCompare(o)} aria-label={`${t("cmpWith")} ${tr(o, lang).name}`} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-black/[0.06] px-3 fs-13 font-semibold text-black/75">
+                  <Icon name="ruler" size={15} stroke={2} /> {sizes.length === 1 ? t("cmp") : `${t("cmpWith")} ${tr(o, lang).name}`}
+                </button>
+              )).slice(0, 1)}
+              {item.model && !half && view === "3d" && !totem && (
                 <button type="button" disabled={shooting} onClick={async () => { const el = stage.current?.querySelector<HTMLElement>("model-viewer"); if (!el) return; setShooting(true); await onPhoto(el); setShooting(false); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-black/[0.06] px-3 fs-13 font-semibold text-black/75 disabled:opacity-50">
                   <Icon name="image" size={15} stroke={2} /> {t("sendPhoto")}
                 </button>
@@ -1178,10 +1232,32 @@ function ItemSheet({
             </div>
           </div>
 
+          {item.available && !paused && halves.length > 0 && (
+            <div className="rounded-2xl p-3.5 ring-1 ring-black/10">
+              <div className="flex rounded-xl bg-[#efefeb] p-1 fs-14.5 font-semibold" role="radiogroup" aria-label={t("half")}>
+                {([false, true] as const).map((v) => <button key={String(v)} type="button" role="radio" aria-checked={halfOn === v} onClick={() => { setHalfOn(v); setHalfErr(""); }} className={`min-h-11 flex-1 rounded-lg transition-colors ${halfOn === v ? "bg-white shadow-sm" : "text-black/60"}`}>{v ? t("half") : t("whole")}</button>)}
+              </div>
+              {halfOn && (
+                <>
+                  <p className="mt-3 fs-14 text-black/65">{t("halfSub")}</p>
+                  <div className="no-scrollbar -mx-3.5 mt-2.5 flex gap-2.5 overflow-x-auto px-3.5 pb-1" role="radiogroup" aria-label={t("halfSub")}>
+                    {halves.map((h) => (
+                      <button key={h.id} type="button" role="radio" aria-checked={h.id === halfId} onClick={() => { setHalfId(h.id); setHalfErr(""); if (item.model && h.model) { setView("3d"); setTimeout(() => stage.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); } }} className="w-[104px] shrink-0 overflow-hidden rounded-2xl bg-white text-left ring-1 ring-black/10" style={h.id === halfId ? { boxShadow: `0 0 0 2.5px ${color}` } : undefined}>
+                        <Thumb item={h} className="aspect-square w-full" />
+                        <span className="block px-2 py-1.5"><span className="line-clamp-2 block fs-12.5 font-semibold leading-tight">{tr(h, lang).name}</span><span className="tnum block fs-12.5 text-black/60">{brl(basePrice(h))}</span></span>
+                      </button>
+                    ))}
+                  </div>
+                  {halfErr && <p role="alert" className="mt-2 fs-14 font-semibold text-red-700">{halfErr}</p>}
+                </>
+              )}
+            </div>
+          )}
+
           <div className="rounded-2xl bg-[#efefeb] p-3.5 fs-14">
             <p className="flex items-center gap-1.5 font-semibold"><Icon name="info" size={16} /> {t("allergens")}</p>
             <p className="mt-1 text-black/70">
-              {!item.allergens_known
+              {!knows
                 ? t("allergenUnknown")
                 : allergens.length
                   ? `${t("contains", { list: allergens.map((a) => allergenLabel(a, lang)).join(", ") })} ${t("allergenNote")}`
@@ -1347,6 +1423,7 @@ function CartSheet(props: {
   onAddSuggestion: (id: string) => void;
   onOpenItem: (x: MenuItem) => void;
   onEdit: (idx: number) => void;
+  onSeeAll?: () => void;
   channel: "mesa" | "delivery";
   setChannel: (c: "mesa" | "delivery") => void;
   fromQr?: boolean;
@@ -1430,7 +1507,7 @@ function CartSheet(props: {
       setCepState(""); // sem internet ou ViaCEP fora: a pessoa digita o endereço normalmente
     }
   }
-  const visible = cart.map((l, idx) => ({ l, idx, it: byId.get(l.itemId) })).filter((x) => x.it?.available);
+  const visible = cart.map((l, idx) => ({ l, idx, it: byId.get(l.itemId) })).filter((x) => x.it?.available && (!x.l.half || byId.get(x.l.half)?.available));
 
   function setQty(idx: number, q: number) {
     setCart((c) => c.map((l, i) => (i === idx ? { ...l, qty: Math.min(50, q) } : l)).filter((l) => l.qty > 0));
@@ -1453,7 +1530,7 @@ function CartSheet(props: {
       if (!payment) return setErr({ msg: t("choosePay") });
     }
     // item guardado antes de o prato ganhar uma escolha obrigatória (ex.: tamanho): abre para escolher
-    const pend = visible.find((x) => !priceWith(x.it!, x.l.opts).ok);
+    const pend = visible.find((x) => !(x.l.half ? precoMeio(x.it!, byId.get(x.l.half)!, x.l.opts) : priceWith(x.it!, x.l.opts)).ok);
     if (pend) return props.onEdit(pend.idx);
     const body = {
       channel,
@@ -1524,11 +1601,11 @@ function CartSheet(props: {
               <div key={idx} className="flex items-center gap-3 py-3 first:pt-0">
                 <Thumb item={it!} className="h-14 w-14 shrink-0 rounded-xl" />
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold leading-tight">{tr(it!, lang).name}</p>
+                  <p className="font-semibold leading-tight">{lineName(it!, byId.get(l.half ?? ""), lang)}</p>
                   {optSummary(it!, l.opts) && <p className="mt-0.5 fs-13 text-black/65">{optSummary(it!, l.opts)}</p>}
                   {l.notes && <p className="mt-0.5 fs-13 text-black/55">{l.notes}</p>}
                   <p className="mt-0.5 flex items-center gap-3 fs-14">
-                    <span className="tnum text-black/65">{brl(unitOf(it!, l.opts) * l.qty)}</span>
+                    <span className="tnum text-black/65">{brl(unitOf(it!, l.opts, byId.get(l.half ?? "")) * l.qty)}</span>
                     <button type="button" onClick={() => props.onEdit(idx)} aria-label={t("editAria", { name: tr(it!, lang).name })} className="-my-2 inline-flex min-h-[36px] items-center gap-1 px-1 font-semibold underline decoration-black/25 underline-offset-2" style={{ color: "var(--accent-ink)" }}>
                       <Icon name="edit" size={14} /> {t("edit")}
                     </button>
@@ -1538,6 +1615,14 @@ function CartSheet(props: {
               </div>
             ))}
           </div>
+
+          {props.onSeeAll && (
+            <button type="button" onClick={props.onSeeAll} className="flex w-full items-center gap-3 rounded-2xl p-3.5 text-left ring-1 ring-black/10 active:scale-[0.99]">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white" style={{ background: "#172033" }}><Icon name="cube" size={20} /></span>
+              <span className="min-w-0 flex-1"><span className="block fs-15 font-bold">{t("seeAll")}</span><span className="block fs-13.5 text-black/60">{t("seeAllSub")}</span></span>
+              <Icon name="right" size={18} className="text-black/40" />
+            </button>
+          )}
 
           {props.suggestions.length > 0 && (
             <div className="animate-fade rounded-3xl p-3.5" style={{ background: `${color}10` }}>
@@ -1751,7 +1836,7 @@ function CartSheet(props: {
             <a
               className="mt-2 flex h-10 items-center justify-center gap-1.5 fs-14 font-semibold text-black/60 underline-offset-2 hover:underline"
               href={`https://wa.me/55${r.whatsapp.replace(/^55/, "")}?text=${encodeURIComponent(
-                `${t("yourOrder")} (${r.name}):\n${visible.map(({ l, it }) => `${l.qty}x ${tr(it!, "pt").name}${optSummary(it!, l.opts) ? ` [${optSummary(it!, l.opts)}]` : ""}${l.notes ? ` (${l.notes})` : ""}`).join("\n")}\n${t("total")}: ${brl(total)}${pickup ? `\n${t("pickupShort")}` : addr.street ? `\n${formatAddress(readAddress(addr))}` : ""}`
+                `${t("yourOrder")} (${r.name}):\n${visible.map(({ l, it }) => `${l.qty}x ${lineName(it!, byId.get(l.half ?? ""), "pt")}${optSummary(it!, l.opts) ? ` [${optSummary(it!, l.opts)}]` : ""}${l.notes ? ` (${l.notes})` : ""}`).join("\n")}\n${t("total")}: ${brl(total)}${pickup ? `\n${t("pickupShort")}` : addr.street ? `\n${formatAddress(readAddress(addr))}` : ""}`
               )}`}
               target="_blank"
               rel="noopener"
@@ -1765,9 +1850,10 @@ function CartSheet(props: {
   );
 }
 
+const lineName = (it: MenuItem, half: MenuItem | undefined, lang: Lang) => (half ? nomeMeio(tr(it, lang).name, tr(half, lang).name) : tr(it, lang).name);
 /** Preço de uma unidade com as escolhas (e a promoção, se estiver valendo). */
-function unitOf(item: MenuItem, opts?: Picks) {
-  const p = priceWith(item, opts);
+function unitOf(item: MenuItem, opts?: Picks, half?: MenuItem) {
+  const p = half ? precoMeio(item, half, opts) : priceWith(item, opts);
   return p.ok ? p.unit : basePrice(item);
 }
 function optSummary(item: MenuItem, opts?: Picks) {

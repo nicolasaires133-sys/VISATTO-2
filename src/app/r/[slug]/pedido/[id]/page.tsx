@@ -317,6 +317,7 @@ export default function Pedido({ params }: { params: Promise<{ slug: string; id:
                 .filter((it: any) => it.item_id)
                 .map((it: any) => ({
                   itemId: it.item_id,
+                  ...(it.half_id ? { half: it.half_id } : {}),
                   qty: it.qty,
                   notes: it.options ? (String(it.notes || "").match(/Obs: (.*)$/)?.[1] ?? "") : String(it.notes || ""),
                   viaAi: false,

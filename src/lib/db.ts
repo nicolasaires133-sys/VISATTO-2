@@ -357,6 +357,22 @@ CREATE TABLE IF NOT EXISTS bookings (
 );
 CREATE INDEX IF NOT EXISTS bookings_rest_day ON bookings(restaurant_id, day);
 
+-- v17: pizza meio a meio e fila de espera
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS half BOOLEAN DEFAULT FALSE;
+ALTER TABLE order_items ADD COLUMN IF NOT EXISTS half_id TEXT DEFAULT '';
+CREATE TABLE IF NOT EXISTS waitlist (
+  id TEXT PRIMARY KEY,
+  restaurant_id TEXT NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  phone TEXT DEFAULT '',
+  people INTEGER NOT NULL DEFAULT 2,
+  status TEXT NOT NULL DEFAULT 'esperando',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  called_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS waitlist_rest ON waitlist(restaurant_id, status, created_at);
+
 -- v2: número do pedido único por restaurante
 CREATE UNIQUE INDEX IF NOT EXISTS orders_rest_number ON orders(restaurant_id, number);
 `;

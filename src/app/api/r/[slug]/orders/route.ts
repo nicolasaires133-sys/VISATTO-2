@@ -7,6 +7,7 @@
 import { getDB, newId } from "@/lib/db";
 import { ok, fail, toCents } from "@/lib/http";
 import { loadMenu, restaurantBySlug } from "@/lib/menu";
+import { nomeMeio, podeMeio, precoMeio } from "@/lib/meio";
 import { nomesDosDias } from "@/lib/dias";
 import { isLocked } from "@/lib/empresa";
 import { allow, clientIp } from "@/lib/limit";
@@ -17,7 +18,7 @@ import { addressProblem, deliveryQuote, formatAddress, readAddress, readMode, re
 
 const brl = (c: number) => `R$ ${(c / 100).toFixed(2).replace(".", ",")}`;
 const fewLeft = (name: string, n: number) => (n > 0 ? `Só ${n === 1 ? "resta 1" : `restam ${n}`} de ${name}. Diminua a quantidade para continuar.` : `${name} acabou de esgotar. Tire da sacola para continuar.`);
-type Line = { item: any; qty: number; notes: string; viaAi: boolean; viaSuggest: boolean; opts?: any; unit: number; summary: string };
+type Line = { item: any; half?: any; qty: number; notes: string; viaAi: boolean; viaSuggest: boolean; opts?: any; unit: number; summary: string };
 
 async function existing(restaurantId: string, key: string) {
   if (!key) return null;
@@ -86,7 +87,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   const changeFor = payment === "dinheiro" ? Math.min(100_000_00, toCents(b.changeFor ?? 0)) : 0;
 
   // Itens: preço sempre do cardápio atual
-  const { items } = await loadMenu(r.id, { withImages: false });
+  const { items, categories } = await loadMenu(r.id, { withImages: false });
+  const halfCats = new Set(categories.filter((c) => c.half).map((c) => c.id));
   const byId = new Map(items.map((i) => [i.id, i]));
   const raw = Array.isArray(b.items) ? b.items : [];
   if (!raw.length) return fail("Seu carrinho está vazio.");
@@ -96,9 +98,13 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   for (const l of raw) {
     const item = byId.get(String(l?.itemId ?? ""));
     if (!item) { gone.push(String(l?.name || "um prato")); continue; }
+    // pizza meio a meio: a outra metade também precisa existir e ser do mesmo tamanho
+    const half = l?.half ? byId.get(String(l.half)) : undefined;
+    if (l?.half && !half) { gone.push(String(l?.name || "um prato")); continue; }
+    if (half && !podeMeio(item, half, halfCats.has(item.category_id ?? ""))) return fail(`${half.name} não está disponível para fazer meio a meio com ${item.name}. Tire da sacola e escolha outro sabor.`, 409, { code: "sold_out" });
     const q = Math.floor(Number(l.qty));
     if (!Number.isFinite(q) || q < 1) continue;
-    lines.push({ item, qty: Math.min(50, q), notes: String(l.notes || "").slice(0, 200), viaAi: Boolean(l.viaAi), viaSuggest: !l.viaAi && Boolean(l.viaSuggest), opts: l.opts && typeof l.opts === "object" ? l.opts : undefined, unit: 0, summary: "" });
+    lines.push({ item, half, qty: Math.min(50, q), notes: String(l.notes || "").slice(0, 200), viaAi: Boolean(l.viaAi), viaSuggest: !l.viaAi && Boolean(l.viaSuggest), opts: l.opts && typeof l.opts === "object" ? l.opts : undefined, unit: 0, summary: "" });
   }
   // prato que saiu do cardápio: avisa em vez de mandar o pedido sem ele
   if (gone.length) return fail("Um prato do seu pedido não está mais no cardápio. Atualize a página e confira a sacola.", 409, { code: "menu_changed" });
@@ -114,7 +120,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   for (const c of counted.values()) if (c.qty > c.stock) return fail(fewLeft(c.name, c.stock), 409, { code: "sold_out" });
   const now = new Date();
   for (const l of lines) {
-    const p = priceWith(l.item, l.opts, now);
+    const p = l.half ? precoMeio(l.item, l.half, l.opts, now) : priceWith(l.item, l.opts, now);
     if (!p.ok) return fail(`${l.item.name}: ${p.error}`);
     l.unit = p.unit;
     l.summary = p.summary;
@@ -188,11 +194,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     const rows = lines.map((l, i) => {
       // as escolhas vão junto da observação, para aparecerem na cozinha, na comanda e na conta
       const n2 = (l.summary ? [l.summary, l.notes ? `Obs: ${l.notes}` : ""].filter(Boolean).join(" · ") : l.notes).slice(0, 400);
-      values.push(newId(), id, l.item.id, l.item.name, l.unit, l.qty, n2, l.viaAi, l.viaSuggest, l.summary);
-      const k = i * 10;
-      return `($${k + 1},$${k + 2},$${k + 3},$${k + 4},$${k + 5},$${k + 6},$${k + 7},$${k + 8},$${k + 9},$${k + 10})`;
+      values.push(newId(), id, l.item.id, l.half ? nomeMeio(l.item.name, l.half.name) : l.item.name, l.unit, l.qty, n2, l.viaAi, l.viaSuggest, l.summary, l.half?.id ?? "");
+      const k = i * 11;
+      return `($${k + 1},$${k + 2},$${k + 3},$${k + 4},$${k + 5},$${k + 6},$${k + 7},$${k + 8},$${k + 9},$${k + 10},$${k + 11})`;
     });
-    await t.query(`INSERT INTO order_items (id, order_id, item_id, name, price_cents, qty, notes, via_ai, via_suggestion, options) VALUES ${rows.join(",")}`, values);
+    await t.query(`INSERT INTO order_items (id, order_id, item_id, name, price_cents, qty, notes, via_ai, via_suggestion, options, half_id) VALUES ${rows.join(",")}`, values);
     return { id, number: n, repeated: false };
   }).catch(async (e: any) => {
     if (e?.stockWhy) return { stockWhy: String(e.stockWhy) };

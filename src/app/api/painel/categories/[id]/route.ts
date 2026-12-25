@@ -20,6 +20,7 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
     const icon = CATEGORY_ICONS.some((c) => c.id === b.icon) ? String(b.icon) : "";
     await db.query(`UPDATE categories SET icon=$3 WHERE id=$1 AND restaurant_id=$2`, [id, r.id, icon]);
   }
+  if (b.half != null) await db.query(`UPDATE categories SET half=$3 WHERE id=$1 AND restaurant_id=$2`, [id, r.id, Boolean(b.half)]);
   if (b.position != null) {
     await db.query(`UPDATE categories SET position=$3 WHERE id=$1 AND restaurant_id=$2`, [id, r.id, Number(b.position)]);
   }

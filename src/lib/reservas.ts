@@ -2,13 +2,13 @@
 import { brNow } from "./options";
 import { readHours } from "./hours";
 
-export type Reserva = { on: boolean; max: number; antes: number; aviso: string };
+export type Reserva = { on: boolean; max: number; antes: number; aviso: string; fila: boolean };
 export function lerReserva(v: unknown): Reserva {
   let a: any = v;
   if (typeof a === "string") { try { a = JSON.parse(a); } catch { a = {}; } }
   a = a && typeof a === "object" ? a : {};
   const n = (x: unknown, min: number, max: number, d: number) => { const k = Math.round(Number(x)); return Number.isFinite(k) && k >= min && k <= max ? k : d; };
-  return { on: Boolean(a.on), max: n(a.max, 1, 60, 10), antes: n(a.antes, 0, 72, 2), aviso: String(a.aviso ?? "").replace(/\s+/g, " ").trim().slice(0, 160) };
+  return { on: Boolean(a.on), max: n(a.max, 1, 60, 10), antes: n(a.antes, 0, 72, 2), aviso: String(a.aviso ?? "").replace(/\s+/g, " ").trim().slice(0, 160), fila: Boolean(a.fila) };
 }
 export const STATUS = ["pedida", "confirmada", "recusada", "cancelada", "chegou", "faltou"] as const;
 export type StatusReserva = (typeof STATUS)[number];

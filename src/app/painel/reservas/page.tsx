@@ -6,6 +6,7 @@ import Icon from "@/components/Icon";
 import { api } from "@/lib/client";
 import { dataFalada, horarios, somaDias, type StatusReserva } from "@/lib/reservas";
 import { usePainel } from "../ctx";
+import FilaAgora from "./FilaAgora";
 import { Dialog, Notice, PageHead } from "../ui";
 
 type Row = { id: string; name: string; phone: string; people: number; day: string; hour: string; note: string; status: StatusReserva };
@@ -26,6 +27,8 @@ export default function Reservas() {
   const [busy, setBusy] = useState("");
   const [novo, setNovo] = useState(false);
   const [antigas, setAntigas] = useState(false);
+  const [fila, setFila] = useState(false);
+  useEffect(() => { if (window.location.hash === "#fila") setFila(true); }, []);
   const load = useCallback(() => api<{ bookings: Row[]; today: string }>("/api/painel/reservas").then((d) => { setList(d.bookings); setToday(d.today); setErr(""); }).catch((e) => { setErr(e.message); setList((l) => l ?? []); }), []);
   // chegou reserva nova (o painel avisa em qualquer tela): atualiza a lista
   useEffect(() => { load(); }, [load, bookings]);
@@ -46,7 +49,7 @@ export default function Reservas() {
 
   return (
     <div>
-      <PageHead title="Reservas" sub="Quem quer mesa e quem já está confirmado.">
+      <PageHead title="Reservas e fila" sub="Quem quer mesa, quem já está confirmado e quem espera na porta.">
         {manage && <button className="btn-primary" onClick={() => setNovo(true)}><Icon name="plus" size={17} stroke={2.4} /> Anotar reserva</button>}
       </PageHead>
       {role === "dono" && !r.booking?.on && (
@@ -57,9 +60,10 @@ export default function Reservas() {
       )}
       {err && <div className="mt-5"><Notice tone="error">{err}</Notice></div>}
       <div className="mt-5 flex w-fit rounded-xl bg-black/[0.05] p-1 text-[14px] font-semibold" role="tablist">
-        {[["Próximas", false], ["Últimos 7 dias", true]].map(([l, v]) => <button key={String(l)} type="button" role="tab" aria-selected={antigas === v} onClick={() => setAntigas(v as boolean)} className={`min-h-10 rounded-lg px-4 ${antigas === v ? "bg-white shadow-sm" : "text-black/60"}`}>{l}</button>)}
+        {[["Próximas", false], ["Últimos 7 dias", true]].map(([l, v]) => <button key={String(l)} type="button" role="tab" aria-selected={!fila && antigas === v} onClick={() => { setFila(false); setAntigas(v as boolean); }} className={`min-h-10 whitespace-nowrap rounded-lg px-3 sm:px-4 ${!fila && antigas === v ? "bg-white shadow-sm" : "text-black/60"}`}>{l}</button>)}
+        <button type="button" role="tab" aria-selected={fila} onClick={() => setFila(true)} className={`min-h-10 whitespace-nowrap rounded-lg px-3 sm:px-4 ${fila ? "bg-white shadow-sm" : "text-black/60"}`}>Fila agora</button>
       </div>
-      {!list ? <div className="skeleton mt-5 h-40 rounded-2xl" /> : dias.length === 0 ? (
+      {fila ? <FilaAgora /> : !list ? <div className="skeleton mt-5 h-40 rounded-2xl" /> : dias.length === 0 ? (
         <p className="mt-5 rounded-2xl border border-dashed border-black/15 px-4 py-12 text-center text-[14.5px] text-black/60">{antigas ? "Nenhuma reserva nos últimos 7 dias." : "Nenhuma reserva marcada."}</p>
       ) : dias.map(([d, rows]) => {
         const vale = rows.filter((b) => ["pedida", "confirmada", "chegou"].includes(b.status));

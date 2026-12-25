@@ -10,6 +10,7 @@ import WordReveal from "./home/WordReveal";
 import ARScene from "./home/ARScene";
 import Gallery from "./home/Gallery";
 import Exemplos from "./home/Exemplos";
+import MeioAMeio from "./home/MeioAMeio";
 import ScanScene from "./home/ScanScene";
 import Story, { type StoryStep } from "./home/Story";
 import PanelShowcase from "./home/PanelShowcase";
@@ -57,6 +58,7 @@ const groups = [
       ["Mesa montada em um toque", "O cliente diz quantas pessoas são e recebe entrada, pratos, bebidas e sobremesa."],
       ["Sugestões na hora certa", "“Combina com” ao adicionar e antes de enviar o pedido."],
       ["Destaques por horário", "Almoço mostra o executivo; a noite, as pizzas e o vinho."],
+      ["O pedido inteiro na mesa", "Antes de enviar, o cliente vê todos os pratos juntos, em tamanho real."],
       ["Cardápio na TV", "Os pratos giram em 3D na TV do salão, com o preço e o QR."],
       ["Cartão fidelidade", "Um selo por pedido. O prêmio é você quem escolhe."],
       ["Cupons de desconto", "Para a entrega e a retirada, com validade e limite de usos."],
@@ -67,6 +69,7 @@ const groups = [
     t: "Atender melhor",
     items: [
       ["Pedidos ao vivo com som", "Mesa e entrega na mesma tela, e a comanda sai sozinha na impressora."],
+      ["Fila de espera", "O cliente entra pelo QR da porta e o celular toca quando a mesa fica pronta."],
       ["Reserva de mesa", "O cliente escolhe dia e horário no cardápio. Você confirma pelo WhatsApp."],
       ["Tablet no balcão", "O cliente pede sozinho, e a tela se limpa para o próximo."],
       ["Acesso para cada função", "Garçom, cozinha e caixa entram por um link próprio. Ninguém usa a sua senha."],
@@ -126,6 +129,8 @@ export default function Home() {
       <ARScene />
 
       <Gallery />
+
+      <MeioAMeio />
 
       <Exemplos />
 

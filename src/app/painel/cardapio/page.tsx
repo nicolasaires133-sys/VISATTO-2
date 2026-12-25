@@ -239,6 +239,11 @@ export default function Cardapio() {
                 </>
               )}
             </div>
+            {cat && !filtering && (cat.half || categoryIcon(cat.name, cat.icon) === "pizza") && list.length > 1 && (
+              <div className="mb-3 rounded-2xl bg-cream p-3.5">
+                <SwitchRow on={!!cat.half} onChange={async (v) => { setMenu((m) => m && { ...m, categories: m.categories.map((x) => (x.id === cat.id ? { ...x, half: v } : x)) }); await api(`/api/painel/categories/${cat.id}`, { method: "PUT", body: { half: v } }).then(() => toast(v ? "Meio a meio ligado" : "Meio a meio desligado"), load); }} title="Aceitar meio a meio" text="O cliente junta dois sabores que servem o mesmo número de pessoas. O preço é a média dos dois, como os Procons orientam." />
+              </div>
+            )}
             {cat && pickingIcon === cat.id && (
               <div className="mb-3 rounded-2xl bg-cream p-3" role="radiogroup" aria-label={`Símbolo da categoria ${cat.name}`}>
                 <p className="mb-2 text-[13.5px] text-black/65">Escolha o símbolo que aparece para o cliente nas abas e no título desta categoria:</p>

@@ -17,7 +17,7 @@ import type { PainelState } from "./ctx";
 const NAV = [
   { href: "/painel", label: "Pedidos", short: "Pedidos", icon: "receipt", group: "Dia a dia" },
   { href: "/painel/cardapio", label: "Cardápio", short: "Cardápio", icon: "list", group: "Dia a dia" },
-  { href: "/painel/reservas", label: "Reservas", short: "Reservas", icon: "clock", group: "Dia a dia", mobileHidden: true },
+  { href: "/painel/reservas", label: "Reservas e fila", short: "Reservas", icon: "clock", group: "Dia a dia", mobileHidden: true },
   { href: "/painel/estoque", label: "Pratos de hoje", short: "Pratos", icon: "bowl", group: "Dia a dia", mobileHidden: true },
   { href: "/painel/qrcodes", label: "QR codes e links", short: "QR codes", icon: "qr", group: "Dia a dia" },
   { href: "/painel/cupons", label: "Cupons", short: "Cupons", icon: "tag", group: "Dia a dia", mobileHidden: true },

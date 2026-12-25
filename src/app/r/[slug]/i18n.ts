@@ -261,6 +261,18 @@ const D = {
   n_sal: { pt: "Pouco sal", en: "Less salt", es: "Poca sal" },
   n_picante: { pt: "Sem pimenta", en: "No spice", es: "Sin picante" },
   n_dividir: { pt: "Vamos dividir", en: "We'll share", es: "Vamos a compartir" },
+  half: { pt: "Meio a meio", en: "Half and half", es: "Mitad y mitad" },
+  halfSub: { pt: "Escolha o outro sabor. O preço é a média dos dois.", en: "Pick the other flavor. The price is the average of both.", es: "Elige el otro sabor. El precio es el promedio de los dos." },
+  whole: { pt: "Inteira", en: "Whole", es: "Entera" },
+  joining: { pt: "Montando em 3D...", en: "Building in 3D...", es: "Armando en 3D..." },
+  joinFail: { pt: "Não deu para montar o 3D neste celular. O pedido continua funcionando.", en: "Couldn't build the 3D on this phone. Ordering still works.", es: "No se pudo armar el 3D en este celular. El pedido sigue funcionando." },
+  seeAll: { pt: "Ver meu pedido na mesa", en: "See my order on the table", es: "Ver mi pedido en la mesa" },
+  seeAllSub: { pt: "Os pratos com 3D, juntos e em tamanho real.", en: "Your 3D dishes, together and true to size.", es: "Tus platos en 3D, juntos y en tamaño real." },
+  whichDish: { pt: "Toque para ver qual é", en: "Tap to see which is which", es: "Toca para ver cuál es" },
+  cmp: { pt: "Comparar tamanho", en: "Compare size", es: "Comparar tamaño" },
+  cmpSub: { pt: "Os dois em tamanho real, lado a lado.", en: "Both true to size, side by side.", es: "Los dos en tamaño real, lado a lado." },
+  cmpWith: { pt: "Comparar com", en: "Compare with", es: "Comparar con" },
+  offline: { pt: "Sem internet. Você pode ver o cardápio. Para pedir, espere a conexão voltar.", en: "You're offline. Browse the menu; order when you're back online.", es: "Sin internet. Puedes ver el menú; pide cuando vuelva la conexión." },
 } as const;
 
 export type Key = keyof typeof D;

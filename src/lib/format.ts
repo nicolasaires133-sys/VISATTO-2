@@ -83,11 +83,13 @@ export type PublicItem = Omit<MenuItem, `model_${string}` | "cost_cents"> & {
   model: { glb: string; usdz: string; dims: { w: number; d: number; h: number } | null; pins?: import("./pinos").Pino[] } | null;
   /** pratos que os clientes mais pedem junto com este (calculado dos pedidos) */
   bought?: string[];
+  /** pratos com 3D de outro tamanho, para comparar lado a lado */
+  sizes?: string[];
   /** um dos mais pedidos do restaurante nos últimos 30 dias */
   popular?: boolean;
 };
 
-export type Category = { id: string; name: string; position: number; translations?: import("./sell").Translations; icon?: string };
+export type Category = { id: string; name: string; position: number; translations?: import("./sell").Translations; icon?: string; /** aceita pizza meio a meio */ half?: boolean };
 
 export type PublicRestaurant = {
   slug: string;
@@ -135,7 +137,7 @@ export const PAYMENT_LABEL: Record<string, string> = { pix: "Pix", cartao: "Cart
 
 export type CustomerAddress = import("./delivery").Address;
 
-export type CartLine = { itemId: string; qty: number; notes: string; viaAi: boolean; viaSuggest?: boolean; opts?: import("./options").Picks };
+export type CartLine = { itemId: string; qty: number; notes: string; viaAi: boolean; viaSuggest?: boolean; opts?: import("./options").Picks; /** a outra metade, na pizza meio a meio */ half?: string };
 
 export type WaiterAction =
   | { type: "add"; itemId: string; qty: number; notes?: string }

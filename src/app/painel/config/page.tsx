@@ -52,7 +52,7 @@ export default function Config() {
     menu_theme: (r.menu_theme as string) || "claro",
     menu_style: (r.menu_style as string) || "moderno",
     surface: (r.surface as string) || "madeira",
-    booking: lerReserva(r.booking) as { on: boolean; max: number; antes: number; aviso: string },
+    booking: lerReserva(r.booking) as { on: boolean; max: number; antes: number; aviso: string; fila: boolean },
     wifi_name: r.wifi_name || "",
     wifi_pass: r.wifi_pass || "",
     daily_goal: r.daily_goal_cents ? (r.daily_goal_cents / 100).toFixed(2).replace(".", ",") : "",
@@ -264,7 +264,7 @@ export default function Config() {
       <HoursEditor h={(f as any).hours ?? DEFAULT_HOURS} onChange={(hours) => set({ hours })} />
 
       <section id="reservas" className="card scroll-mt-20 space-y-4 p-5">
-        <h2 className="text-[18px] font-extrabold">Reserva de mesa</h2>
+        <h2 className="text-[18px] font-extrabold">Reserva e fila de espera</h2>
         <SwitchRow on={f.booking.on} onChange={(v) => set({ booking: { ...f.booking, on: v } })} title="Receber reservas pelo cardápio" text="O cliente escolhe dia, horário e quantas pessoas. Você confirma em Reservas e avisa pelo WhatsApp." />
         {f.booking.on && (
           <div className="space-y-4 rounded-2xl bg-cream p-4">
@@ -287,6 +287,8 @@ export default function Config() {
             <p className="text-[13px] text-black/60">Os horários seguem o seu horário de funcionamento, de 30 em 30 minutos. A última reserva é 1 hora antes de fechar.</p>
           </div>
         )}
+        <hr className="border-line" />
+        <SwitchRow on={f.booking.fila} onChange={(v) => set({ booking: { ...f.booking, fila: v } })} title="Fila de espera pelo celular" text="O cliente entra na fila pelo QR da porta e vê a posição. Você chama em Reservas, e o celular dele toca." />
       </section>
 
       <section className="card space-y-4 p-5">

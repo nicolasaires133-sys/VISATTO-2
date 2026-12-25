@@ -16,6 +16,37 @@ export type Guia = {
 
 export const GUIAS: Guia[] = [
   {
+    id: "meio-a-meio",
+    titulo: "Vender pizza meio a meio",
+    resumo: "O cliente junta dois sabores e vê a pizza montada em 3D.",
+    passos: [
+      "Em Cardápio, vá até a categoria das pizzas e ligue Aceitar meio a meio.",
+      "O cliente abre uma pizza, toca em Meio a meio e escolhe o outro sabor. Só aparecem as que servem o mesmo número de pessoas.",
+      "O preço é a média dos dois sabores. Cobrar pelo mais caro já rendeu autuação do Procon em várias cidades.",
+      "Na cozinha o pedido chega com os dois sabores no nome.",
+    ],
+    href: "/painel/cardapio",
+    acao: "Abrir Cardápio",
+    tela: "cardapio",
+    minutos: 1,
+  },
+  {
+    id: "fila",
+    titulo: "Organizar a fila de espera na porta",
+    resumo: "O cliente entra pelo QR e o celular dele toca quando a mesa fica pronta.",
+    passos: [
+      "Em Configurações, ligue Fila de espera pelo celular e salve.",
+      "Em QR codes e links, baixe o QR da fila e ponha na entrada.",
+      "Em Reservas e fila, toque em Fila agora para ver quem espera, na ordem de chegada.",
+      "Toque em Chamar quando a mesa ficar pronta, e em Sentou quando o grupo entrar.",
+      "Quem não usa o celular você mesmo põe na fila, pelo nome.",
+    ],
+    href: "/painel/reservas#fila",
+    acao: "Abrir a fila",
+    tela: "pedidos",
+    minutos: 2,
+  },
+  {
     id: "reservas",
     titulo: "Receber reservas de mesa",
     resumo: "O cliente pede pelo cardápio e você confirma com um toque.",

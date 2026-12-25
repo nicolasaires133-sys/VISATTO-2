@@ -85,6 +85,7 @@ export default function QRCodes() {
         <section className="mt-6 grid gap-3 md:grid-cols-2" aria-label="Outras telas">
           {([
             ["video", "Cardápio na TV", "Os pratos passam na TV do salão, girando em 3D, com o preço e o QR. Abra este link no navegador da TV ou de um computador ligado nela e toque uma vez para preencher a tela.", `${origin}/r/${r.slug}/tv`],
+            ["clock", "Fila de espera na porta", r.booking?.fila ? "Imprima o QR e ponha na entrada. O cliente entra na fila pelo celular, que toca quando a mesa fica pronta." : "Ligue em Configurações, em Reserva e fila de espera. O cliente entra na fila pelo celular, que toca quando a mesa fica pronta.", `${origin}/r/${r.slug}/fila`],
             ...(r.dine_in_enabled ? [["phone", "Tablet no balcão", "O cliente pede sozinho no tablet. Depois de um tempo parado, a tela volta ao começo e apaga os dados de quem usou. O pedido chega com o nome dele.", `${origin}/r/${r.slug}?mesa=Totem&totem=1`]] : []),
           ] as [string, string, string, string][]).map(([ic, tt, d, url]) => (
             <div key={tt} className="card flex flex-col p-5">
@@ -92,6 +93,7 @@ export default function QRCodes() {
               <p className="mt-1 flex-1 text-[14px] text-black/60">{d}</p>
               <div className="mt-3 flex gap-2">
                 <a href={url} target="_blank" rel="noopener" className="btn-dark h-11 flex-1">Abrir</a>
+                {ic === "clock" && r.booking?.fila && <button type="button" disabled={busy === "Fila de espera"} onClick={() => download({ label: "Fila de espera", url })} className="btn-ghost h-11 flex-1"><Icon name="qr" size={16} /> Baixar QR</button>}
                 <button type="button" onClick={() => copy(url)} className="btn-ghost h-11 flex-1"><Icon name={copied === url ? "check" : "copy"} size={16} /> {copied === url ? "Copiado" : "Copiar link"}</button>
               </div>
             </div>

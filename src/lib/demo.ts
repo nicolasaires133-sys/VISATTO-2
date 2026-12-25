@@ -109,7 +109,10 @@ export async function ensureDemoOnce(slug: string = DEMO_SLUG) {
 async function createCasa(c: Casa) {
   const db = await getDB();
   const [has] = await db.query<{ id: string }>(`SELECT id FROM restaurants WHERE slug=$1`, [c.slug]);
-  if (has) return freshModels(db, has.id);
+  if (has) {
+    await db.query(`UPDATE restaurants SET booking = booking || '{"fila":true}'::jsonb WHERE id=$1 AND NOT (booking ? 'fila')`, [has.id]);
+    return freshModels(db, has.id);
+  }
   const rid = newId(), hash = await bcrypt.hash(Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString("base64url"), 10);
   await db.tx(async (t) => {
     const made = await t.query(
@@ -138,7 +141,7 @@ async function createCasa(c: Casa) {
     for (const x of c.menu.flatMap((m) => m[2])) if (x.com?.length) await t.query(`UPDATE items SET pairs=$2::jsonb WHERE id=$1`, [ids.get(x.n), JSON.stringify(x.com.map((n) => ids.get(n)).filter(Boolean))]);
   });
 }
-const RESERVA = { on: true, max: 10, antes: 2, aviso: "Seguramos a mesa por 15 minutos." };
+const RESERVA = { on: true, max: 10, antes: 2, aviso: "Seguramos a mesa por 15 minutos.", fila: true };
 
 let running: Promise<{ created: boolean; password: string | null }> | null = null;
 
@@ -379,6 +382,9 @@ async function applyExtras(db: Awaited<ReturnType<typeof getDB>>, rid: string) {
   // capa da mesa posta e Wi-Fi do exemplo (a rede e a senha não existem)
   await db.query(`UPDATE restaurants SET cover_url='/demo/capa.jpg' WHERE id=$1 AND COALESCE(cover_url,'')=''`, [rid]);
   await db.query(`UPDATE restaurants SET booking=$2::jsonb WHERE id=$1 AND COALESCE(booking,'{}'::jsonb)='{}'::jsonb`, [rid, JSON.stringify(RESERVA)]);
+  // exemplo criado antes da fila de espera e do meio a meio
+  await db.query(`UPDATE restaurants SET booking = booking || '{"fila":true}'::jsonb WHERE id=$1 AND NOT (booking ? 'fila')`, [rid]);
+  await db.query(`UPDATE categories SET half=TRUE WHERE restaurant_id=$1 AND name='Pizzas'`, [rid]);
   await db.query(`UPDATE restaurants SET wifi_name='Cantina Clientes', wifi_pass='nonna2026' WHERE id=$1 AND COALESCE(wifi_name,'')=''`, [rid]);
   await db.query(`UPDATE items SET description='X-Salada + batata frita crocante + refrigerante no copo.' WHERE restaurant_id=$1 AND name='Combo Burger' AND description LIKE '%refrigerante lata.'`, [rid]);
   // exemplo de prato que o dono preferiu deixar sem foto (só o texto)

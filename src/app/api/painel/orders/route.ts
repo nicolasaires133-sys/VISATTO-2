@@ -56,7 +56,7 @@ export async function GET() {
 /** Reservas esperando resposta, para o aviso no menu. */
 async function novasReservas(db: Awaited<ReturnType<typeof getDB>>, rid: string, role: string) {
   if (role === "cozinha") return 0;
-  const [x] = await db.query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM bookings WHERE restaurant_id=$1 AND status='pedida' AND day >= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date`, [rid]);
+  const [x] = await db.query<{ n: number }>(`SELECT ((SELECT COUNT(*) FROM bookings WHERE restaurant_id=$1 AND status='pedida' AND day >= (NOW() AT TIME ZONE 'America/Sao_Paulo')::date) + (SELECT COUNT(*) FROM waitlist WHERE restaurant_id=$1 AND status='esperando' AND created_at > NOW() - INTERVAL '8 hours'))::int AS n`, [rid]);
   return x?.n ?? 0;
 }
 

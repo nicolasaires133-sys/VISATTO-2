@@ -313,7 +313,7 @@ export default function DishViewer({
   const launchIos = iosXr?.status === "launch-required" && Boolean(iosXr.getLaunchUrl);
   function openAR() {
     const el = ref.current;
-    if (launchIos) {
+    if (launchIos && !model.glb.startsWith("blob:")) {
       setTips(false);
       onEvent?.("ar");
       const q = new URLSearchParams({ glb: model.glb, n: (arTitle || alt).slice(0, 80) });
@@ -354,7 +354,8 @@ export default function DishViewer({
   }
 
   const dims = formatDims(model.dims);
-  const arOk = Boolean(canAR) || (launchIos && loaded);
+  // modelo montado no celular (meio a meio, pedido inteiro) não passa pelo App Clip: usa a câmera do próprio iPhone
+  const arOk = Boolean(canAR) || (launchIos && loaded && !model.glb.startsWith("blob:"));
   const askAR = () => (quickOpen ? openAR() : setTips(true));
 
   // página do App Clip: tenta abrir a câmera sozinho (se o navegador pedir um toque, o botão continua lá)
@@ -405,7 +406,7 @@ export default function DishViewer({
             alt={alt}
             poster={poster || undefined}
             ar={true}
-            ar-modes="webxr scene-viewer quick-look"
+            ar-modes={model.glb.startsWith("blob:") ? "webxr quick-look" : "webxr scene-viewer quick-look"}
             ar-scale="fixed"
             ar-placement="floor"
             xr-environment={true}
@@ -521,7 +522,7 @@ export default function DishViewer({
             <p className="rounded-xl bg-black/5 p-3 text-center text-sm text-black/60">
               Para ver o prato na sua mesa, abra esta página no <b>Safari</b> (iPhone) ou no <b>Chrome</b> (Android). Aqui dá para girar o prato com o dedo.
             </p>
-          ) : (
+          ) : model.glb.startsWith("blob:") ? null : (
             <div className="flex items-center gap-4 rounded-xl bg-black/5 p-3 text-sm text-black/65">
               {qr && <img src={qr} alt="QR code para abrir no celular" className="h-24 w-24 shrink-0 rounded-lg bg-white p-1" />}
               <p>Aponte a câmera do celular para o QR e toque em <b>Ver na minha mesa</b>: o prato aparece em cima da sua mesa, no tamanho real.</p>
